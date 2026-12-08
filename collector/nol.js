@@ -1,8 +1,9 @@
 // NOL 티켓 티켓오픈 공지 수집기 (콘서트 목록 1페이지 + 신규 공지의 상품 페이지만)
-// 사용: node nol.js [--dry-run] [--limit N] [--since YYYY-MM-DD] [--cache DIR]
+// 사용: node nol.js [--dry-run] [--limit N] [--cache DIR]
 //   --dry-run : DB에 쓰지 않고 파싱 결과만 출력 (SUPABASE_* 없어도 됨)
-//   --since   : 이 날짜(KST) 이후 게시된 공지만. 기본: 환경변수 COLLECT_SINCE, 없으면 오늘
 //   --cache   : DIR에 저장된 HTML을 먼저 쓴다 (upcoming.html, p{goods}.html) — 표본 재요청 방지
+// 대상: 오픈 예정 목록(?genre=concert)에 있는 공지 전부. 게시일로 거르지 않는다.
+//       목록에서 빠진 공연(이미 오픈됨)은 수집하지 않는다 → URL 직접 추가로 넣는다.
 // 환경변수(DB 모드): SUPABASE_URL, SUPABASE_SERVICE_KEY (service_role, GitHub Actions secrets에만 둔다)
 import fs from "node:fs";
 import path from "node:path";
@@ -33,10 +34,8 @@ const flag = (n) => args.includes(n);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const DRY = flag("--dry-run");
 const LIMIT = Number(opt("--limit", DRY ? 2 : 100));
-const SINCE = opt("--since", process.env.COLLECT_SINCE || kstToday());
 const CACHE = opt("--cache", null);
 
-function kstToday() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.error("[nol]", ...a);
 
@@ -260,17 +259,15 @@ async function writeRecords(d, rec) {
 
 // ---------- main ----------
 async function main() {
-  log(`dry-run=${DRY} since=${SINCE} limit=${LIMIT} cache=${CACHE || "-"}`);
+  log(`dry-run=${DRY} limit=${LIMIT} cache=${CACHE || "-"}`);
   const d = DRY ? null : db();
   let runId = null;
   if (d) { const [r] = await d.insert("collect_runs", { vendor_id: VENDOR }); runId = r.id; }
   try {
     const { notices: all, summary } = await parseList(await fetchHtml(LIST_FETCH_URL, "upcoming_concert.html"));
     if (summary.total_count > all.length) log(`주의: 콘서트 공지 ${summary.total_count}건 중 1페이지 ${all.length}건만 읽음 (추가 페이지는 API 커서 방식)`);
-    const targets = all
-      .filter((n) => n.goods_genre_name === "콘서트" && n.display_nol !== false)
-      .filter((n) => (n.display_start_date || "").slice(0, 10) >= SINCE);
-    log(`목록 ${all.length}건 중 대상 ${targets.length}건 (콘서트, ${SINCE} 이후 게시)`);
+    const targets = all.filter((n) => n.goods_genre_name === "콘서트" && n.display_nol !== false);
+    log(`목록 ${all.length}건 중 대상 ${targets.length}건 (콘서트)`);
 
     // 신규 공지만 상세 조회: vendor_notices에 이미 있는 공지는 제외
     let known = new Set();

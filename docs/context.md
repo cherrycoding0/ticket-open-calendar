@@ -7,7 +7,7 @@
 - 1(데이터 구조) 완료, Supabase에 1·2차 마이그레이션 적용됨, admin 등록 완료.
 - 저장소: https://github.com/cherrycoding0/ticket-open-calendar (공개, main). Secrets 2개 등록됨(sb_secret_ 방식 키).
 - 2(수집) 코드 완료: collector/nol.js(DB 쓰기 포함), .github/workflows/collect.yml.
-  - Actions 1회차 실행은 42501(permission denied for table collect_runs, service_role에 GRANT 없음)로 실패 → `20261208000002_grants.sql` 추가. 사용자가 SQL 실행 후 collect-nol 재실행 예정.
+  - 3차 GRANT 적용 후 collect-nol 성공(shows 3, show_dates 4, schedules 8). 게시일 필터 제거 후 사용자가 재실행 예정(신규 14건쯤 상품 페이지 조회, 2초 간격).
   - 메모: 이 Supabase 프로젝트는 SQL 에디터로 만든 테이블에 anon/authenticated/service_role GRANT가 자동으로 붙지 않는다. 앞으로 테이블·뷰를 추가하면 GRANT도 같이 넣는다.
 - 다음: 5(화면). 순서 1 → 2 → 5.
 
@@ -47,7 +47,8 @@
 - 상품 페이지 취소 규정 섹션: 수수료 표(10일전/9~7일/6~3일/2일전~마감)만 있고 요일·공휴일 예외 문구 없음. "취소 및 환불 안내사항 보기"는 버튼(모달)이라 본문에 링크 없음.
 
 ## 수집기 (collector/nol.js, Node 20, 의존성 없음)
-- 흐름: 목록 1페이지(`?genre=concert`) → `--since`(기본 env COLLECT_SINCE, 없으면 오늘 KST) 이후 게시 공지 → vendor_notices에 없는 신규만 상품 페이지 1회 조회 → 레코드 생성 → DB 저장. 요청 간격 2초, UA 지정. collect_runs에 시작/종료/신규 건수/오류 기록.
+- 흐름: 목록 1페이지(`?genre=concert`)에 있는 콘서트 공지 전부 → vendor_notices에 없는 신규만 상품 페이지 1회 조회 → 레코드 생성 → DB 저장. 요청 간격 2초, UA 지정. collect_runs에 시작/종료/신규 건수/오류 기록.
+- 수집 대상 기준(2026-12-08 결정): 게시일로 거르지 않는다. "오늘부터"는 과거로 거슬러 수집하지 않는다는 뜻. 목록에서 이미 빠진 공연(예매 열림)은 수집하지 않고 URL 직접 추가(3번)로 넣는다. 1회차 실행 때 게시일 필터(COLLECT_SINCE) 때문에 17건 중 3건만 들어왔던 것을 고침.
 - 장르: goods_genre_name='콘서트'만 대상. 하위 장르나 제목에 팬미팅/FANMEETING 있으면 fanmeeting.
 - 선예매 여러 개: 목록 JSON ticket_dates에 전부 있음(상품 페이지에도 동일 배열). 글로벌 선예매만 제외.
 - 취소 마감(사용자 확인 규칙): refund_rules의 NOL 기본값(rule_key=cancel_deadline, show_weekday별)으로 계산. 화~토 공연=전날 17:00, 일 공연=토 11:00, 월 공연=비활성(비움+needs_review). 상품 페이지 cancelableTimeName이 page_hint('전일 17:00')와 다르면 비움+needs_review. 공연일 또는 마감일이 공휴일/일요일이면 비움+needs_review. 공휴일 목록은 nol.js HOLIDAYS(2026~2027, 확인 필요).
@@ -56,7 +57,7 @@
 - `--dry-run --limit N --cache DIR`로 DB 없이 확인. 표본 결과: docs/samples/nol-dry-run.json.
 
 ## GitHub Actions (.github/workflows/collect.yml)
-- cron `0 0,12 * * *` (UTC) = KST 09:00, 21:00. workflow_dispatch로 수동 실행 가능. COLLECT_SINCE=2026-12-08 고정(그 이전 게시 공지는 영구 제외).
+- cron `0 0,12 * * *` (UTC) = KST 09:00, 21:00. workflow_dispatch로 수동 실행 가능. 환경변수는 Secrets 2개만.
 - 60일 비활성 대응: 스케줄 실행마다 마지막 커밋이 50일 이상이면 빈 커밋을 push(permissions: contents: write, GITHUB_TOKEN 사용).
 - Secrets(저장소 Settings → Secrets and variables → Actions → New repository secret): `SUPABASE_URL`(프로젝트 URL), `SUPABASE_SERVICE_KEY`(service_role 키). 프론트에는 anon 키만 쓴다.
 

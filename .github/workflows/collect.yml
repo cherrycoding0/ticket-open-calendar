@@ -20,7 +20,6 @@ jobs:
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-      COLLECT_SINCE: "2026-12-08"   # 이 날짜 이후 게시된 공지부터 (프로젝트 시작일)
     steps:
       - uses: actions/checkout@v4
         with:
