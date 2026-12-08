@@ -4,7 +4,8 @@
 
 ## 상태 (2026-12-08)
 - 스택 승인됨(Supabase Free + GitHub Pages + Actions).
-- 1(데이터 구조) 완료, Supabase에 적용됨, admin 등록 완료.
+- 1(데이터 구조) 완료, Supabase에 1·2차 마이그레이션 적용됨, admin 등록 완료.
+- 저장소: https://github.com/cherrycoding0/ticket-open-calendar (공개, main). Secrets 등록과 Actions 수동 실행은 사용자 확인 대기.
 - 2(수집) 코드 완료: collector/nol.js(DB 쓰기 포함), .github/workflows/collect.yml. DB 쓰기 경로는 실제 DB로 아직 미검증.
   - 사용자 할 일: ① `supabase/migrations/20261208000001_cancel_weekday.sql` SQL 에디터 실행 ② GitHub 공개 저장소에 push ③ Secrets 2개 등록 ④ Actions에서 collect-nol 수동 실행(workflow_dispatch) 후 결과 확인.
 - 다음: 5(화면). 순서 1 → 2 → 5.
