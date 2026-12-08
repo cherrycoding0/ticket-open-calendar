@@ -67,7 +67,9 @@
     document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
     $("#calendar").classList.toggle("hidden", state.view !== "calendar");
     $("#list").classList.toggle("hidden", state.view !== "list");
+    document.querySelector(".month-nav").classList.toggle("hidden", state.view !== "calendar");
     if (state.view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow });
+    else ListView.render($("#list"), { items, todayKey, isPast, onOpenShow: openShow });
     renderUpcoming(items);
   }
 
