@@ -17,7 +17,10 @@
 - 데이터: shows에 show_dates, schedules, show_links를 임베드해 1회 조회 + vendors. merged_into_id null만. 공연일은 show_dates에서 kind=show_date 항목으로 만든다. date_only=true면 "시간 미정".
 - 종류별 색은 style.css :root 변수(사용자 지정값). 지난 일정은 .past 회색. 선예매 칩 1줄째는 label(팬클럽 등)로 구분.
 - 뷰: 폭 768px 미만이면 기본 list. 상세는 `#/show/{id}` 해시(아직 미구현).
-- 로컬 확인: config.js 채운 뒤 web/index.html을 브라우저에서 바로 열거나, 프로젝트 루트에서 `python -m http.server 8787` → http://localhost:8787/web/. Supabase 없이 보려면 web/dev/mock.html(gitignore, 가짜 데이터).
+- 로컬 확인: config.js 채운 뒤 web/index.html을 브라우저에서 바로 열거나, **프로젝트 루트에서** `python -m http.server 8787` → http://localhost:8787/web/. (홈 폴더에서 실행하면 홈 전체가 서빙되니 주의.)
+- web/dev/mock.html은 gitignore된 가짜 데이터 페이지(공연 2, 일정 14, 빨간 배너). 실제 DB 확인에 쓰지 않는다. 2026-12-08 사용자가 이 페이지를 실제 화면으로 오인한 적 있음.
+- 임박한 일정: 공연 단위로 묶어 가장 가까운 미래 일정 1개 + "외 N건". 지난 일정 제외(시간 미정은 날짜가 지나야 과거).
+- 취소표 지점(refund_point)은 관심 공연 기능 전까지 화면에서 제외(데이터 로드 단계에서 거름, 필터 칩에도 없음).
 
 ## ⚠ Supabase 공유 프로젝트 규칙 (반드시 지킬 것)
 - 새 프로젝트가 아니라 기존 프로젝트 **cherryplan-pixel-guestbook(서울)** 을 같이 쓴다.

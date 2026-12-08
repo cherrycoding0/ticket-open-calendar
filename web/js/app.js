@@ -30,18 +30,28 @@
     sel.onchange = () => { state.vendor = sel.value; render(); };
   }
 
-  // ---- 임박한 일정 (D-day순 7개) ----
+  // 지난 일정 판정: 시각이 지났으면 과거. 시간 미정(날짜만)은 그 날이 지나야 과거
+  const isPast = (it) => it.dateOnly ? it.dateKey < todayKey : it.at < now;
+
+  // ---- 임박한 일정: 공연 단위로 묶어 가장 가까운 일정 1개 + "외 N건" (D-day순 7개, 지난 일정 제외) ----
   function renderUpcoming(items) {
-    const list = items.filter((it) => it.dateKey >= todayKey).slice(0, 7);
+    const byShow = new Map();
+    for (const it of items) {
+      if (isPast(it)) continue;
+      if (!byShow.has(it.showId)) byShow.set(it.showId, { first: it, rest: 0 });
+      else byShow.get(it.showId).rest++; // items는 시각순이므로 첫 항목이 가장 가깝다
+    }
+    const list = [...byShow.values()].sort((a, b) => a.first.at - b.first.at).slice(0, 7);
     const ol = $("#upcoming-list");
-    ol.replaceChildren(...list.map((it) => {
+    ol.replaceChildren(...list.map(({ first: it, rest }) => {
       const li = document.createElement("li");
       const days = Math.round((new Date(it.dateKey) - new Date(todayKey)) / 864e5);
-      li.innerHTML = `<span class="dday ${days <= 1 ? "soon" : ""}"></span><div><div class="u-title"></div><div class="u-sub"><span class="kind-tag kind-${it.kind}"></span><span class="when"></span></div></div>`;
+      li.innerHTML = `<span class="dday ${days <= 1 ? "soon" : ""}"></span><div><div class="u-title"></div><div class="u-sub"><span class="kind-tag kind-${it.kind}"></span><span class="when"></span><span class="rest muted"></span></div></div>`;
       li.querySelector(".dday").textContent = days === 0 ? "D-day" : `D-${days}`;
       li.querySelector(".u-title").textContent = it.title;
       li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
       li.querySelector(".when").textContent = `${it.dateKey.slice(5).replace("-", "/")} ${it.time}${it.vendorName ? " · " + it.vendorName : ""}`;
+      li.querySelector(".rest").textContent = rest ? ` 외 ${rest}건` : "";
       li.onclick = () => openShow(it.showId);
       return li;
     }));

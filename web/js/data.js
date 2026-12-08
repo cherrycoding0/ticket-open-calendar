@@ -1,7 +1,8 @@
 // 데이터 로드와 정규화. 모든 시각은 KST로 표시한다.
 window.Data = (() => {
   const KIND_LABEL = { presale: "선예매", general: "일반예매", cancel_deadline: "취소 마감", show_date: "공연일", refund_point: "취소표" };
-  const KIND_ORDER = ["presale", "general", "cancel_deadline", "show_date", "refund_point"];
+  // 취소표 지점(refund_point)은 관심 공연 기능이 생기기 전까지 화면에 내지 않는다
+  const KIND_ORDER = ["presale", "general", "cancel_deadline", "show_date"];
   const TZ = "Asia/Seoul";
 
   let client = null;
@@ -39,7 +40,10 @@ window.Data = (() => {
       for (const d of s.show_dates) {
         items.push(mk(s, { id: "d:" + d.id, kind: "show_date", starts_at: d.starts_at, date_only: d.date_only, label: d.label, vendor_id: vendorIds[0] || null }, vendorName));
       }
-      for (const x of s.schedules) items.push(mk(s, { ...x, vendor_id: x.vendor_id || vendorIds[0] || null }, vendorName));
+      for (const x of s.schedules) {
+        if (!KIND_ORDER.includes(x.kind)) continue;
+        items.push(mk(s, { ...x, vendor_id: x.vendor_id || vendorIds[0] || null }, vendorName));
+      }
     }
     items.sort((a, b) => a.at - b.at || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
     return { shows, items, vendors, vendorName };
