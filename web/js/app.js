@@ -1,0 +1,89 @@
+// 화면 상태, 상단 바, 임박한 일정. 리스트/상세는 다음 단계에서 붙인다.
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const now = new Date();
+  const todayKey = Data.dateKey(now);
+  const state = {
+    year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
+    view: window.innerWidth < 768 ? "list" : "calendar",
+    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "",
+    data: null,
+  };
+
+  // ---- 필터 ----
+  function filtered() {
+    const q = state.q.trim().toLowerCase();
+    return state.data.items.filter((it) =>
+      state.kinds.has(it.kind) && (!state.vendor || it.vendorId === state.vendor) && (!q || it.title.toLowerCase().includes(q)));
+  }
+
+  function renderKindFilters() {
+    const box = $("#kind-filters");
+    box.replaceChildren(...Data.KIND_ORDER.map((k) => {
+      const b = document.createElement("button");
+      b.className = `chip-toggle kind-${k} on`; b.textContent = Data.KIND_LABEL[k]; b.dataset.kind = k;
+      b.onclick = () => { state.kinds.has(k) ? state.kinds.delete(k) : state.kinds.add(k); b.classList.toggle("on"); render(); };
+      return b;
+    }));
+    const sel = $("#vendor-filter");
+    for (const v of state.data.vendors) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.name; sel.appendChild(o); }
+    sel.onchange = () => { state.vendor = sel.value; render(); };
+  }
+
+  // ---- 임박한 일정 (D-day순 7개) ----
+  function renderUpcoming(items) {
+    const list = items.filter((it) => it.dateKey >= todayKey).slice(0, 7);
+    const ol = $("#upcoming-list");
+    ol.replaceChildren(...list.map((it) => {
+      const li = document.createElement("li");
+      const days = Math.round((new Date(it.dateKey) - new Date(todayKey)) / 864e5);
+      li.innerHTML = `<span class="dday ${days <= 1 ? "soon" : ""}"></span><div><div class="u-title"></div><div class="u-sub"><span class="kind-tag kind-${it.kind}"></span><span class="when"></span></div></div>`;
+      li.querySelector(".dday").textContent = days === 0 ? "D-day" : `D-${days}`;
+      li.querySelector(".u-title").textContent = it.title;
+      li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
+      li.querySelector(".when").textContent = `${it.dateKey.slice(5).replace("-", "/")} ${it.time}${it.vendorName ? " · " + it.vendorName : ""}`;
+      li.onclick = () => openShow(it.showId);
+      return li;
+    }));
+    if (!list.length) ol.innerHTML = `<li class="muted">예정된 일정이 없습니다.</li>`;
+  }
+
+  function openShow(showId) { location.hash = `#/show/${showId}`; /* 상세 화면은 다음 단계 */ }
+
+  // ---- 렌더 ----
+  function render() {
+    $("#month-title").textContent = `${state.year}년 ${state.month}월`;
+    const items = filtered();
+    document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
+    $("#calendar").classList.toggle("hidden", state.view !== "calendar");
+    $("#list").classList.toggle("hidden", state.view !== "list");
+    if (state.view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow });
+    renderUpcoming(items);
+  }
+
+  function moveMonth(delta) {
+    const d = new Date(Date.UTC(state.year, state.month - 1 + delta, 1));
+    state.year = d.getUTCFullYear(); state.month = d.getUTCMonth() + 1; render();
+  }
+
+  // ---- 시작 ----
+  async function main() {
+    $("#prev-month").onclick = () => moveMonth(-1);
+    $("#next-month").onclick = () => moveMonth(1);
+    $("#today").onclick = () => { state.year = +todayKey.slice(0, 4); state.month = +todayKey.slice(5, 7); render(); };
+    $("#search").oninput = (e) => { state.q = e.target.value; render(); };
+    document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
+    $("#status").textContent = "불러오는 중…";
+    try {
+      state.data = await Data.load();
+      const last = state.data.shows.map((s) => s.last_collected_at).filter(Boolean).sort().pop();
+      $("#status").textContent = `공연 ${state.data.shows.length}개 · 일정 ${state.data.items.length}건` + (last ? ` · 마지막 수집 ${new Date(last).toLocaleString("ko-KR", { timeZone: Data.TZ })}` : "");
+      renderKindFilters();
+      render();
+    } catch (e) {
+      $("#status").textContent = "오류: " + (e.message || e);
+      console.error(e);
+    }
+  }
+  main();
+})();

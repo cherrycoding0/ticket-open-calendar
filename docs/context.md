@@ -9,7 +9,15 @@
 - 2(수집) 코드 완료: collector/nol.js(DB 쓰기 포함), .github/workflows/collect.yml.
   - 3차 GRANT 적용 후 collect-nol 성공(shows 3, show_dates 4, schedules 8). 게시일 필터 제거 후 사용자가 재실행 예정(신규 14건쯤 상품 페이지 조회, 2초 간격).
   - 메모: 이 Supabase 프로젝트는 SQL 에디터로 만든 테이블에 anon/authenticated/service_role GRANT가 자동으로 붙지 않는다. 앞으로 테이블·뷰를 추가하면 GRANT도 같이 넣는다.
-- 다음: 5(화면). 순서 1 → 2 → 5.
+- 2(수집) 완료: 2회차 실행으로 shows 17, show_dates 27, schedules 47 적재.
+- 5(화면) A단계(읽기 전용) 진행 중: 1 월간 캘린더 완료 → 2 리스트 → 3 상세 → 5 GitHub Pages 순. admin 로그인·수정·관심·URL 추가·취소표 계산·.ics는 A단계 범위 밖.
+
+## 화면 (web/, 빌드 없음)
+- 파일: index.html, style.css, config.js(anon 키만, 사용자가 채움), js/data.js(로드·정규화), js/calendar.js(월간 그리드), js/app.js(상태·상단 바·임박한 일정·필터). supabase-js는 jsdelivr CDN(UMD 2.49.4).
+- 데이터: shows에 show_dates, schedules, show_links를 임베드해 1회 조회 + vendors. merged_into_id null만. 공연일은 show_dates에서 kind=show_date 항목으로 만든다. date_only=true면 "시간 미정".
+- 종류별 색은 style.css :root 변수(사용자 지정값). 지난 일정은 .past 회색. 선예매 칩 1줄째는 label(팬클럽 등)로 구분.
+- 뷰: 폭 768px 미만이면 기본 list. 상세는 `#/show/{id}` 해시(아직 미구현).
+- 로컬 확인: config.js 채운 뒤 web/index.html을 브라우저에서 바로 열거나, 프로젝트 루트에서 `python -m http.server 8787` → http://localhost:8787/web/. Supabase 없이 보려면 web/dev/mock.html(gitignore, 가짜 데이터).
 
 ## ⚠ Supabase 공유 프로젝트 규칙 (반드시 지킬 것)
 - 새 프로젝트가 아니라 기존 프로젝트 **cherryplan-pixel-guestbook(서울)** 을 같이 쓴다.

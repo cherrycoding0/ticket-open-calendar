@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>티켓 일정</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <h1 class="brand">티켓 일정</h1>
+      <nav class="month-nav">
+        <button id="prev-month" class="btn" aria-label="이전 달">‹</button>
+        <strong id="month-title" class="month-title">2026년 12월</strong>
+        <button id="next-month" class="btn" aria-label="다음 달">›</button>
+        <button id="today" class="btn">오늘</button>
+      </nav>
+      <input id="search" class="search" type="search" placeholder="공연명 검색" />
+      <div class="view-switch" role="group" aria-label="보기 전환">
+        <button id="view-calendar" class="btn active" data-view="calendar">캘린더</button>
+        <button id="view-list" class="btn" data-view="list">리스트</button>
+      </div>
+    </div>
+    <div class="topbar-row filters">
+      <div id="kind-filters" class="chips" aria-label="일정 종류"></div>
+      <select id="vendor-filter" class="select" aria-label="예매처">
+        <option value="">예매처 전체</option>
+      </select>
+      <span id="status" class="status"></span>
+    </div>
+  </header>
+
+  <main id="main" class="layout">
+    <section id="calendar" class="calendar" aria-label="월간 캘린더">
+      <div class="weekdays">
+        <div class="sun">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="sat">토</div>
+      </div>
+      <div id="grid" class="grid"></div>
+    </section>
+    <aside class="upcoming" aria-label="임박한 일정">
+      <h2>임박한 일정</h2>
+      <ol id="upcoming-list" class="upcoming-list"></ol>
+    </aside>
+    <section id="list" class="list hidden" aria-label="날짜순 리스트">
+      <p class="muted">리스트 화면은 다음 단계에서 만듭니다.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/calendar.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
