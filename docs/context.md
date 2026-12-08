@@ -5,9 +5,10 @@
 ## 상태 (2026-12-08)
 - 스택 승인됨(Supabase Free + GitHub Pages + Actions).
 - 1(데이터 구조) 완료, Supabase에 1·2차 마이그레이션 적용됨, admin 등록 완료.
-- 저장소: https://github.com/cherrycoding0/ticket-open-calendar (공개, main). Secrets 등록과 Actions 수동 실행은 사용자 확인 대기.
-- 2(수집) 코드 완료: collector/nol.js(DB 쓰기 포함), .github/workflows/collect.yml. DB 쓰기 경로는 실제 DB로 아직 미검증.
-  - 사용자 할 일: ① `supabase/migrations/20261208000001_cancel_weekday.sql` SQL 에디터 실행 ② GitHub 공개 저장소에 push ③ Secrets 2개 등록 ④ Actions에서 collect-nol 수동 실행(workflow_dispatch) 후 결과 확인.
+- 저장소: https://github.com/cherrycoding0/ticket-open-calendar (공개, main). Secrets 2개 등록됨(sb_secret_ 방식 키).
+- 2(수집) 코드 완료: collector/nol.js(DB 쓰기 포함), .github/workflows/collect.yml.
+  - Actions 1회차 실행은 42501(permission denied for table collect_runs, service_role에 GRANT 없음)로 실패 → `20261208000002_grants.sql` 추가. 사용자가 SQL 실행 후 collect-nol 재실행 예정.
+  - 메모: 이 Supabase 프로젝트는 SQL 에디터로 만든 테이블에 anon/authenticated/service_role GRANT가 자동으로 붙지 않는다. 앞으로 테이블·뷰를 추가하면 GRANT도 같이 넣는다.
 - 다음: 5(화면). 순서 1 → 2 → 5.
 
 ## ⚠ Supabase 공유 프로젝트 규칙 (반드시 지킬 것)
