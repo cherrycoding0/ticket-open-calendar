@@ -1,0 +1,306 @@
+// NOL 티켓 티켓오픈 공지 수집기 (콘서트 목록 1페이지 + 신규 공지의 상품 페이지만)
+// 사용: node nol.js [--dry-run] [--limit N] [--since YYYY-MM-DD] [--cache DIR]
+//   --dry-run : DB에 쓰지 않고 파싱 결과만 출력 (SUPABASE_* 없어도 됨)
+//   --since   : 이 날짜(KST) 이후 게시된 공지만. 기본: 환경변수 COLLECT_SINCE, 없으면 오늘
+//   --cache   : DIR에 저장된 HTML을 먼저 쓴다 (upcoming.html, p{goods}.html) — 표본 재요청 방지
+// 환경변수(DB 모드): SUPABASE_URL, SUPABASE_SERVICE_KEY (service_role, GitHub Actions secrets에만 둔다)
+import fs from "node:fs";
+import path from "node:path";
+
+const LIST_URL = "https://nol.yanolja.com/ticket/display/upcoming";
+const LIST_FETCH_URL = LIST_URL + "?genre=concert"; // 서버가 장르 필터를 지원함 (콘서트+팬미팅)
+const PRODUCT_URL = (code) => `https://nol.yanolja.com/ticket/products/${code}`;
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36";
+const DELAY_MS = 2000; // 요청 사이 간격
+const KST = "+09:00";
+const VENDOR = "nol";
+
+// 한국 공휴일 (대체공휴일 포함). 2026~2027. ※ 확인 필요: 연초에 다음 해 분 추가
+const HOLIDAYS = new Set([
+  "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-03-01", "2026-03-02", "2026-05-05", "2026-05-24", "2026-05-25",
+  "2026-06-06", "2026-08-15", "2026-08-17", "2026-09-24", "2026-09-25", "2026-09-26", "2026-10-03", "2026-10-09", "2026-12-25",
+  "2027-01-01", "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-03-01", "2027-05-05", "2027-05-13", "2027-06-06", "2027-06-07",
+  "2027-08-15", "2027-08-16", "2027-09-14", "2027-09-15", "2027-09-16", "2027-10-03", "2027-10-04", "2027-10-09", "2027-10-11", "2027-12-25",
+]);
+
+// DB에 refund_rules가 없을 때(dry-run) 쓰는 기본값. 마이그레이션 2차 시드와 같다.
+const DEFAULT_CANCEL_RULES = [2, 3, 4, 5, 6].map((w) => ({ show_weekday: w, enabled: true, offset_days: -1, time_of_day: "17:00", page_hint: "전일 17:00" }))
+  .concat([{ show_weekday: 0, enabled: true, offset_days: -1, time_of_day: "11:00", page_hint: "전일 17:00" }, { show_weekday: 1, enabled: false, offset_days: -1, time_of_day: null, page_hint: "전일 17:00" }]);
+
+// ---------- args ----------
+const args = process.argv.slice(2);
+const flag = (n) => args.includes(n);
+const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
+const DRY = flag("--dry-run");
+const LIMIT = Number(opt("--limit", DRY ? 2 : 100));
+const SINCE = opt("--since", process.env.COLLECT_SINCE || kstToday());
+const CACHE = opt("--cache", null);
+
+function kstToday() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const log = (...a) => console.error("[nol]", ...a);
+
+// ---------- fetch ----------
+let lastFetch = 0;
+async function fetchHtml(url, cacheName) {
+  if (CACHE && cacheName) {
+    const p = path.join(CACHE, cacheName);
+    if (fs.existsSync(p)) return fs.readFileSync(p, "utf8");
+  }
+  const wait = lastFetch + DELAY_MS - Date.now();
+  if (wait > 0) await sleep(wait);
+  lastFetch = Date.now();
+  const res = await fetch(url, { headers: { "user-agent": UA, "accept-language": "ko-KR,ko;q=0.9" } });
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+  const html = await res.text();
+  if (CACHE && cacheName) fs.writeFileSync(path.join(CACHE, cacheName), html);
+  return html;
+}
+
+// ---------- Next.js flight payload ----------
+function flightText(html) {
+  const chunks = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => JSON.parse(m[1]));
+  return chunks.join("");
+}
+// text 안에서 `"key":[` 또는 `"key":{` 뒤의 JSON 값 하나를 괄호 짝 맞춰 잘라 파싱
+function extractJson(text, key, from = 0) {
+  const k = `"${key}":`;
+  const s = text.indexOf(k, from);
+  if (s < 0) return null;
+  let i = s + k.length;
+  const open = text[i];
+  if (open !== "[" && open !== "{") return null;
+  let depth = 0, inStr = false, esc = false;
+  for (; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') inStr = true;
+    else if (c === "[" || c === "{") depth++;
+    else if (c === "]" || c === "}") { depth--; if (depth === 0) break; }
+  }
+  try { return JSON.parse(text.slice(s + k.length, i + 1)); } catch { return null; }
+}
+
+// ---------- 목록 ----------
+function parseList(html) {
+  const text = flightText(html);
+  const notices = extractJson(text, "notices");
+  if (!Array.isArray(notices)) throw new Error("목록에서 notices 배열을 찾지 못함 (페이지 구조 변경?)");
+  const summary = extractJson(text, "summary") || {};
+  return { notices, summary };
+}
+
+// ---------- 상품 페이지 ----------
+function parseProduct(html) {
+  const text = flightText(html);
+  const i = text.indexOf('"playStartDate"');
+  if (i < 0) throw new Error("상품 페이지에서 playStartDate 없음");
+  const pick = (slice, key, all) => {
+    const re = new RegExp(`"${key}":("(?:[^"\\\\]|\\\\.)*"|[^,}]*)`, "g");
+    const m = [...slice.matchAll(re)];
+    if (!m.length) return null;
+    const v = (all ? m[m.length - 1] : m[0])[1];
+    try { return JSON.parse(v); } catch { return v; }
+  };
+  const before = text.slice(0, i + 4000), after = text.slice(i);
+  return {
+    goodsName: pick(before, "goodsName", true), placeName: pick(before, "placeName", true),
+    genreName: pick(before, "genreName", true), subGenreName: pick(before, "subGenreName", true),
+    playStartDate: pick(after, "playStartDate"), playEndDate: pick(after, "playEndDate"),
+    bookingOpenTime: pick(after, "bookingOpenTime"), bookingEndTime: pick(after, "bookingEndTime"),
+    cancelableTimeName: pick(after, "cancelableTimeName"), playTimeInfo: pick(after, "playTimeInfo"),
+  };
+}
+
+// "2027년 1월 22일(금) 7PM(KST)" / "19:00" / "오후 7시" 한 줄 → {date, iso, dateOnly}
+function parsePlayTimeLine(line) {
+  const d = line.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+  if (!d) return null;
+  const rest = line.slice(d.index + d[0].length);
+  let hh = null, mm = 0, t;
+  if ((t = rest.match(/(\d{1,2})\s*:\s*(\d{2})/))) { hh = +t[1]; mm = +t[2]; }
+  else if ((t = rest.match(/(\d{1,2})\s*(AM|PM)/i))) { hh = +t[1] % 12 + (t[2].toUpperCase() === "PM" ? 12 : 0); }
+  else if ((t = rest.match(/(오전|오후)\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/))) { hh = +t[2] % 12 + (t[1] === "오후" ? 12 : 0); mm = +(t[3] || 0); }
+  else if ((t = rest.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/))) { hh = +t[1]; mm = +(t[2] || 0); }
+  const date = `${d[1]}-${d[2].padStart(2, "0")}-${d[3].padStart(2, "0")}`;
+  if (hh === null) return { date, iso: `${date}T00:00:00${KST}`, dateOnly: true };
+  return { date, iso: `${date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00${KST}`, dateOnly: false };
+}
+
+// 회차 목록: playTimeInfo 파싱 → 실패하면 공연기간의 날짜마다 시각 미정 회차
+function buildShowDates(p) {
+  const lines = (p.playTimeInfo || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const parsed = lines.map(parsePlayTimeLine).filter(Boolean);
+  if (parsed.length) return { dates: parsed, source: "playTimeInfo" };
+  const out = [];
+  if (p.playStartDate && p.playEndDate) {
+    for (let d = new Date(p.playStartDate + "T00:00:00Z"); d <= new Date(p.playEndDate + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+      const date = d.toISOString().slice(0, 10);
+      out.push({ date, iso: `${date}T00:00:00${KST}`, dateOnly: true });
+    }
+  }
+  return { dates: out, source: "playStartDate~playEndDate (시각 미정)" };
+}
+
+function addDays(date, n) { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+const weekdayOf = (date) => new Date(date + "T00:00:00Z").getUTCDay(); // 0=일
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+
+// 취소 마감: 회차 요일별 규칙(refund_rules, NOL 기본값). 판단 안 되면 null + 사유
+function cancelDeadline(showDate, pageHint, rules) {
+  const wd = weekdayOf(showDate.date);
+  const rule = rules.find((r) => r.show_weekday === wd) || rules.find((r) => r.show_weekday == null);
+  if (!rule) return { at: null, why: `취소 마감 규칙 없음 (${WD[wd]}요일 공연)` };
+  if (rule.page_hint && pageHint && pageHint.trim() !== rule.page_hint) return { at: null, why: `상품 페이지 취소 마감 문구가 기본값과 다름: "${pageHint}"` };
+  if (!rule.enabled || !rule.time_of_day) return { at: null, why: `${WD[wd]}요일 공연 취소 마감 규칙 미확정` };
+  const date = addDays(showDate.date, rule.offset_days);
+  if (HOLIDAYS.has(showDate.date) || HOLIDAYS.has(date)) return { at: null, why: `공휴일 전후 (공연 ${showDate.date}, 마감 ${date})` };
+  if (weekdayOf(date) === 0) return { at: null, why: `마감일이 일요일 (${date})` };
+  return { at: `${date}T${rule.time_of_day.slice(0, 5)}:00${KST}`, label: `취소 마감 (${WD[weekdayOf(date)]} ${rule.time_of_day.slice(0, 5)})` };
+}
+
+// ---------- 공지 1건 → 우리 스키마 레코드 ----------
+function buildRecords(n, p, cancelRules) {
+  const warnings = [];
+  const sub = p?.subGenreName || n.goods_sub_genre_name || "";
+  const genre = /팬미팅|팬 미팅|FANMEETING|FAN MEETING/i.test(sub + " " + n.title) ? "fanmeeting" : "concert";
+  const show = { title: n.title, venue: p?.placeName || n.venue_name || null, genre };
+  const link = { vendor_id: VENDOR, vendor_product_id: String(n.goods_code), product_url: PRODUCT_URL(n.goods_code), notice_url: LIST_URL };
+
+  const schedules = [];
+  for (const d of n.ticket_dates || []) {
+    const name = d.ticket_other_open_name || "";
+    if (/글로벌|global/i.test(name)) continue; // 글로벌 예매 페이지 제외
+    const at = d.ticket_open_date ? d.ticket_open_date + KST : null;
+    if (d.ticket_open_type === 1) schedules.push({ kind: "general", starts_at: at, label: null, source: "collected" });
+    else schedules.push({ kind: "presale", starts_at: at, label: name || d.ticket_open_type_name, source: "collected" });
+  }
+  if (!schedules.some((s) => s.kind === "general")) warnings.push("일반예매 일시 없음");
+
+  let showDates = [];
+  if (p) {
+    const b = buildShowDates(p);
+    showDates = b.dates.map((d) => ({ starts_at: d.iso, date_only: d.dateOnly }));
+    if (b.source !== "playTimeInfo") warnings.push(`회차 시각 미정 (${b.source})`);
+    for (const d of b.dates) {
+      const c = cancelDeadline(d, p.cancelableTimeName, cancelRules);
+      if (c.at) schedules.push({ kind: "cancel_deadline", starts_at: c.at, label: c.label, source: "computed", rule_key: "cancel_deadline", for_show_date: d.iso });
+      else warnings.push(`회차 ${d.date} 취소 마감 비움: ${c.why}`);
+    }
+  } else warnings.push("상품 페이지 미수집");
+
+  const general = (n.ticket_dates || []).find((d) => d.ticket_open_type === 1);
+  const notice = {
+    vendor_id: VENDOR, vendor_notice_id: String(n.id), title: n.title, notice_url: LIST_URL,
+    badge: n.open_type_name || null, posted_at: (n.display_start_date || "").slice(0, 10) || null,
+    open_at: general?.ticket_open_date ? general.ticket_open_date + KST : null,
+    parse_status: warnings.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null,
+    raw: { notice: n, product: p },
+  };
+  return { notice, show, link, show_dates: showDates, schedules };
+}
+
+// ---------- Supabase REST (service 키, RLS 우회) ----------
+function db() {
+  const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_KEY;
+  if (!url || !key) throw new Error("SUPABASE_URL / SUPABASE_SERVICE_KEY 환경변수 필요");
+  const base = url.replace(/\/$/, "") + "/rest/v1/";
+  async function call(method, table, { query = "", body, prefer } = {}) {
+    const res = await fetch(base + table + (query ? "?" + query : ""), {
+      method, headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json", prefer: prefer || "return=representation" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`DB ${method} ${table}: ${res.status} ${await res.text()}`);
+    const t = await res.text();
+    return t ? JSON.parse(t) : null;
+  }
+  return {
+    select: (t, q) => call("GET", t, { query: q }),
+    insert: (t, body) => call("POST", t, { body }),
+    upsert: (t, body, onConflict) => call("POST", t, { body, query: `on_conflict=${onConflict}`, prefer: "resolution=merge-duplicates,return=representation" }),
+    update: (t, q, body) => call("PATCH", t, { query: q, body }),
+  };
+}
+
+async function writeRecords(d, rec) {
+  // 공연: 예매처+상품 URL로 찾기. 있으면 last_collected_at만 갱신(admin이 고친 값 보호), 없으면 생성
+  const found = await d.select("show_links", `select=show_id&vendor_id=eq.${VENDOR}&product_url=eq.${encodeURIComponent(rec.link.product_url)}`);
+  let showId;
+  if (found.length) {
+    showId = found[0].show_id;
+    await d.update("shows", `id=eq.${showId}`, { last_collected_at: new Date().toISOString() });
+  } else {
+    const [s] = await d.insert("shows", { ...rec.show, last_collected_at: new Date().toISOString() });
+    showId = s.id;
+    await d.insert("show_links", { ...rec.link, show_id: showId });
+  }
+  // 회차: (show_id, starts_at) 기준 upsert
+  const dateIds = new Map();
+  if (rec.show_dates.length) {
+    const rows = await d.upsert("show_dates", rec.show_dates.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
+    for (const r of rows) dateIds.set(new Date(r.starts_at).getTime(), r.id);
+  }
+  // 일정: 기존 행과 대조. locked 또는 source가 collected/computed가 아닌 행(=admin 수정)은 건드리지 않음
+  const existing = await d.select("schedules", `select=id,kind,label,show_date_id,starts_at,source,locked,rule_key&show_id=eq.${showId}`);
+  const keyOf = (s) => `${s.kind}|${s.label ?? ""}|${s.show_date_id ?? ""}|${s.rule_key ?? ""}`;
+  const byKey = new Map(existing.map((s) => [keyOf(s), s]));
+  let inserted = 0, updated = 0, skipped = 0;
+  for (const s of rec.schedules) {
+    const row = { show_id: showId, vendor_id: VENDOR, kind: s.kind, starts_at: s.starts_at, label: s.label, source: s.source, rule_key: s.rule_key ?? null, show_date_id: s.for_show_date ? dateIds.get(new Date(s.for_show_date).getTime()) ?? null : null };
+    const k = s.kind === "cancel_deadline" ? `${s.kind}||${row.show_date_id ?? ""}|${row.rule_key}` : keyOf(row);
+    const ex = byKey.get(k) || (s.kind === "cancel_deadline" ? existing.find((e) => e.kind === "cancel_deadline" && e.show_date_id === row.show_date_id) : null);
+    if (!ex) { await d.insert("schedules", row); inserted++; continue; }
+    if (ex.locked || !["collected", "computed"].includes(ex.source)) { skipped++; continue; }
+    if (new Date(ex.starts_at).getTime() !== new Date(s.starts_at).getTime() || ex.label !== s.label) { await d.update("schedules", `id=eq.${ex.id}`, { starts_at: s.starts_at, label: s.label }); updated++; }
+  }
+  // 공지 원본
+  await d.upsert("vendor_notices", { ...rec.notice, show_id: showId, detail_fetched_at: new Date().toISOString() }, "vendor_id,vendor_notice_id");
+  return { showId, inserted, updated, skipped };
+}
+
+// ---------- main ----------
+async function main() {
+  log(`dry-run=${DRY} since=${SINCE} limit=${LIMIT} cache=${CACHE || "-"}`);
+  const d = DRY ? null : db();
+  let runId = null;
+  if (d) { const [r] = await d.insert("collect_runs", { vendor_id: VENDOR }); runId = r.id; }
+  try {
+    const { notices: all, summary } = await parseList(await fetchHtml(LIST_FETCH_URL, "upcoming_concert.html"));
+    if (summary.total_count > all.length) log(`주의: 콘서트 공지 ${summary.total_count}건 중 1페이지 ${all.length}건만 읽음 (추가 페이지는 API 커서 방식)`);
+    const targets = all
+      .filter((n) => n.goods_genre_name === "콘서트" && n.display_nol !== false)
+      .filter((n) => (n.display_start_date || "").slice(0, 10) >= SINCE);
+    log(`목록 ${all.length}건 중 대상 ${targets.length}건 (콘서트, ${SINCE} 이후 게시)`);
+
+    // 신규 공지만 상세 조회: vendor_notices에 이미 있는 공지는 제외
+    let known = new Set();
+    if (d) known = new Set((await d.select("vendor_notices", `select=vendor_notice_id&vendor_id=eq.${VENDOR}`)).map((x) => x.vendor_notice_id));
+    const fresh = targets.filter((n) => !known.has(String(n.id))).slice(0, LIMIT);
+    log(`신규 ${fresh.length}건 (기존 ${known.size}건 제외)`);
+
+    let cancelRules = DEFAULT_CANCEL_RULES;
+    if (d) {
+      const rows = await d.select("refund_rules", `select=show_weekday,enabled,offset_days,time_of_day,page_hint&vendor_id=eq.${VENDOR}&show_id=is.null&rule_key=eq.cancel_deadline`);
+      if (rows.length) cancelRules = rows;
+    }
+
+    const results = [];
+    for (const n of fresh) {
+      let product = null, err = null;
+      try { product = parseProduct(await fetchHtml(PRODUCT_URL(n.goods_code), `p${n.goods_code}.html`)); }
+      catch (e) { err = e.message; }
+      const rec = buildRecords(n, product, cancelRules);
+      if (err) { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, err].filter(Boolean).join("; "); }
+      if (d) { const w = await writeRecords(d, rec); log(`저장 [${n.id}] ${n.title} → show ${w.showId} (+${w.inserted} ~${w.updated} skip ${w.skipped}) ${rec.notice.parse_status}`); }
+      results.push(rec);
+    }
+    if (DRY) console.log(JSON.stringify(results.map(({ notice, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
+    if (d) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });
+    log(`완료: 신규 ${results.length}건, needs_review ${results.filter((r) => r.notice.parse_status !== "ok").length}건`);
+  } catch (e) {
+    if (d && runId) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "error", error: String(e.message).slice(0, 1000) }).catch(() => {});
+    throw e;
+  }
+}
+
+main().catch((e) => { log("실패:", e.message); process.exit(1); });

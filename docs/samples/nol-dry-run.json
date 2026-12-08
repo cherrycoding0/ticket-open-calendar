@@ -1,0 +1,126 @@
+[
+  {
+    "notice": {
+      "vendor_id": "nol",
+      "vendor_notice_id": "16079",
+      "title": "Stray Kids World Tour 〈RUN IT SEOUL SPECIAL〉",
+      "notice_url": "https://nol.yanolja.com/ticket/display/upcoming",
+      "badge": "일반예매",
+      "posted_at": "2026-12-01",
+      "open_at": "2026-12-09T19:00:00+09:00",
+      "parse_status": "needs_review",
+      "parse_error": "회차 시각 미정 (playStartDate~playEndDate (시각 미정)); 회차 2027-01-01 취소 마감 비움: 공휴일 전후 (공연 2027-01-01, 마감 2026-12-31); 회차 2027-01-02 취소 마감 비움: 공휴일 전후 (공연 2027-01-02, 마감 2027-01-01)"
+    },
+    "show": {
+      "title": "Stray Kids World Tour 〈RUN IT SEOUL SPECIAL〉",
+      "venue": "고척스카이돔",
+      "genre": "concert"
+    },
+    "link": {
+      "vendor_id": "nol",
+      "vendor_product_id": "26016788",
+      "product_url": "https://nol.yanolja.com/ticket/products/26016788",
+      "notice_url": "https://nol.yanolja.com/ticket/display/upcoming"
+    },
+    "show_dates": [
+      {
+        "starts_at": "2027-01-01T00:00:00+09:00",
+        "date_only": true
+      },
+      {
+        "starts_at": "2027-01-02T00:00:00+09:00",
+        "date_only": true
+      }
+    ],
+    "schedules": [
+      {
+        "kind": "general",
+        "starts_at": "2026-12-09T19:00:00+09:00",
+        "label": null,
+        "source": "collected"
+      },
+      {
+        "kind": "presale",
+        "starts_at": "2026-12-07T19:00:00+09:00",
+        "label": "국내 페이지 선예매",
+        "source": "collected"
+      }
+    ]
+  },
+  {
+    "notice": {
+      "vendor_id": "nol",
+      "vendor_notice_id": "15843",
+      "title": "2027 ATEEZ WORLD TOUR [ZERO TO ALL] IN INCHEON",
+      "notice_url": "https://nol.yanolja.com/ticket/display/upcoming",
+      "badge": "일반예매",
+      "posted_at": "2026-11-03",
+      "open_at": "2026-12-08T20:00:00+09:00",
+      "parse_status": "ok",
+      "parse_error": null
+    },
+    "show": {
+      "title": "2027 ATEEZ WORLD TOUR [ZERO TO ALL] IN INCHEON",
+      "venue": "NAVER ARENA at INSPIRE",
+      "genre": "concert"
+    },
+    "link": {
+      "vendor_id": "nol",
+      "vendor_product_id": "26015983",
+      "product_url": "https://nol.yanolja.com/ticket/products/26015983",
+      "notice_url": "https://nol.yanolja.com/ticket/display/upcoming"
+    },
+    "show_dates": [
+      {
+        "starts_at": "2027-01-22T19:00:00+09:00",
+        "date_only": false
+      },
+      {
+        "starts_at": "2027-01-23T17:00:00+09:00",
+        "date_only": false
+      },
+      {
+        "starts_at": "2027-01-24T16:00:00+09:00",
+        "date_only": false
+      }
+    ],
+    "schedules": [
+      {
+        "kind": "general",
+        "starts_at": "2026-12-08T20:00:00+09:00",
+        "label": null,
+        "source": "collected"
+      },
+      {
+        "kind": "presale",
+        "starts_at": "2026-12-03T20:00:00+09:00",
+        "label": "국내 멤버십 선예매",
+        "source": "collected"
+      },
+      {
+        "kind": "cancel_deadline",
+        "starts_at": "2027-01-21T17:00:00+09:00",
+        "label": "취소 마감 (목 17:00)",
+        "source": "computed",
+        "rule_key": "cancel_deadline",
+        "for_show_date": "2027-01-22T19:00:00+09:00"
+      },
+      {
+        "kind": "cancel_deadline",
+        "starts_at": "2027-01-22T17:00:00+09:00",
+        "label": "취소 마감 (금 17:00)",
+        "source": "computed",
+        "rule_key": "cancel_deadline",
+        "for_show_date": "2027-01-23T17:00:00+09:00"
+      },
+      {
+        "kind": "cancel_deadline",
+        "starts_at": "2027-01-23T11:00:00+09:00",
+        "label": "취소 마감 (토 11:00)",
+        "source": "computed",
+        "rule_key": "cancel_deadline",
+        "for_show_date": "2027-01-24T16:00:00+09:00"
+      }
+    ]
+  }
+]

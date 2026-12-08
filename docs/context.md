@@ -1,0 +1,88 @@
+# 티켓 일정 모아보기 — 작업 컨텍스트
+
+다음 세션은 이 파일만 읽고 이어간다. 결정 사항과 페이지 구조 메모를 여기에 누적한다.
+
+## 상태 (2026-12-08)
+- 스택 승인됨(Supabase Free + GitHub Pages + Actions).
+- 1(데이터 구조) 완료, Supabase에 적용됨, admin 등록 완료.
+- 2(수집) 코드 완료: collector/nol.js(DB 쓰기 포함), .github/workflows/collect.yml. DB 쓰기 경로는 실제 DB로 아직 미검증.
+  - 사용자 할 일: ① `supabase/migrations/20261208000001_cancel_weekday.sql` SQL 에디터 실행 ② GitHub 공개 저장소에 push ③ Secrets 2개 등록 ④ Actions에서 collect-nol 수동 실행(workflow_dispatch) 후 결과 확인.
+- 다음: 5(화면). 순서 1 → 2 → 5.
+
+## ⚠ Supabase 공유 프로젝트 규칙 (반드시 지킬 것)
+- 새 프로젝트가 아니라 기존 프로젝트 **cherryplan-pixel-guestbook(서울)** 을 같이 쓴다.
+- 방명록 사이트의 테이블, 함수, 정책, 계정이 이미 들어 있다. **우리가 만든 객체 외에는 절대 수정·삭제하지 않는다.**
+- 우리 객체 목록(public 스키마): 테이블 9개 vendors, shows, show_dates, show_links, schedules, refund_rules, vendor_notices, collect_runs, admin_users / 뷰 calendar_items / 타입 genre, schedule_kind, schedule_source, refund_base / 함수 tk_is_admin, tk_set_updated_at.
+- SQL은 `create or replace`, `drop ... cascade`, `alter` 를 기존 객체에 쓰지 않는다. 이름이 겹치면 실행이 실패하도록 두고, 겹치면 우리 쪽 이름을 바꾼다.
+- Auth 사용자 목록도 건드리지 않는다. admin_users에 우리 계정 1개만 넣는다.
+
+## 스택 (승인)
+- 프론트: 정적 사이트(Vite + vanilla/경량 프레임워크), GitHub Pages 배포. 공개 저장소.
+- DB/인증: Supabase Free. Postgres 500MB, 프로젝트 2개, Auth 포함. RLS로 조회는 anon 허용, 쓰기는 admin 1계정만.
+  - 주의: 무료 플랜은 1주일간 DB 활동 없으면 일시정지. 하루 2회 수집이 DB에 쓰므로 활동 유지됨. 정지되면 대시보드에서 수동 복구.
+- 수집: GitHub Actions cron 하루 2회(KST 09:00, 21:00 ≈ UTC 00:00, 12:00). 공개 저장소는 표준 러너 분 무제한.
+  - 주의: 공개 저장소에 60일간 커밋 등 활동 없으면 스케줄 워크플로 자동 비활성화. 워크플로가 수집 결과 로그를 커밋하는 식으로 활동 유지 가능(추후 결정).
+- 대안(필요 시 1개): Supabase 일시정지가 싫으면 Firebase Firestore(무료, 정지 없음) + Firebase Auth.
+
+## robots.txt
+- nol.yanolja.com: `User-agent: * Allow: /`, Disallow는 /search/, /discovery/, /member/, /mypage/, /order/, /reviews/ 등. → 티켓오픈 공지, 상품 페이지 수집 가능.
+- tickets.interpark.com: `User-agent: * Disallow: /` → 이 도메인은 쓰지 않는다. (어차피 nol.yanolja.com으로 301)
+- nol.interpark.com → nol.yanolja.com으로 302.
+
+## NOL 티켓 페이지 구조 메모
+- 티켓오픈 공지 목록: https://nol.yanolja.com/ticket/display/upcoming (옛 tickets.interpark.com/contents/notice 가 여기로 301)
+  - Next.js 서버 렌더링. 일반 HTTP GET(UA 지정)으로 574KB HTML 수신, 목록 항목이 HTML에 포함됨 → 헤드리스 브라우저 불필요.
+  - 항목에 배지(span.joint-product-badge) 텍스트: "티켓오픈", "추가티켓오픈", "3차티켓오픈" 등. 상세 셀렉터는 2단계에서 파악.
+- 목록 데이터: HTML 안 `self.__next_f.push` 조각을 이어 붙이면 react-query dehydrate 상태가 나오고 `"notices":[...]`(1페이지 20건, summary.total_count 45, next_cursor 있음=추가 페이지는 API 커서 방식이라 안 읽음).
+  - 공지 필드: id(공지번호), title, venue_name, goods_code(상품번호, P로 시작하는 것도 있음), goods_genre_name(콘서트/뮤지컬/연극/클래식·오페라), goods_sub_genre_name("콘서트 - 팬미팅"), goods_region_name, display_start_date(게시 일시), goods_start_date~goods_end_date(공연 기간), open_type_name(배지: 일반예매 등), display_nol.
+  - ticket_dates[]: ticket_open_date(KST, 오프셋 없음), ticket_open_type 1=일반 예매일, 2=toping 선예매, 3=기타 오픈(ticket_other_open_name에 '국내 멤버십 선예매','팬클럽 선예매','글로벌 페이지 선예매' 등).
+  - 공지 상세 페이지는 따로 없음. 항목 링크가 곧 상품 페이지. notice_url에는 목록 URL을 넣는다.
+- 상품 페이지: https://nol.yanolja.com/ticket/products/{상품번호}. 같은 flight 페이로드 안에 goodsName, placeName, genreName, subGenreName, playStartDate, playEndDate, playTimeInfo(회차 텍스트 "2027년 1월 22일(금) 7PM(KST)" 줄바꿈 구분, 비어 있을 수 있음), bookingOpenTime, bookingEndTime, cancelableTimeName("전일 17:00" = 회차 전날 17시, 규칙 문자열).
+  - 회차별 구조화 목록은 SSR에 없음(클라이언트 API). playTimeInfo 없으면 공연기간 날짜마다 시각 미정 회차로 넣고 needs_review.
+- 글로벌 예매(NOL WORLD, world.nol.com)는 제외: ticket_other_open_name에 '글로벌' 포함된 일정은 버린다.
+
+- 목록 정렬/필터(확인됨): 정렬은 "가장 가까운 오픈 일시" 순(게시일순 URL 파라미터 없음, sort=recent 무시됨). `?genre=concert`는 서버가 적용함(react-query key {sort:"open",genre,region}). 2026-12-08 기준 콘서트 공지 17건 = 1페이지(20건)에 전부. 2페이지는 API 커서 방식이라 URL로 못 읽음 → 수집기는 total_count > count면 경고 로그.
+- 상품 페이지 취소 규정 섹션: 수수료 표(10일전/9~7일/6~3일/2일전~마감)만 있고 요일·공휴일 예외 문구 없음. "취소 및 환불 안내사항 보기"는 버튼(모달)이라 본문에 링크 없음.
+
+## 수집기 (collector/nol.js, Node 20, 의존성 없음)
+- 흐름: 목록 1페이지(`?genre=concert`) → `--since`(기본 env COLLECT_SINCE, 없으면 오늘 KST) 이후 게시 공지 → vendor_notices에 없는 신규만 상품 페이지 1회 조회 → 레코드 생성 → DB 저장. 요청 간격 2초, UA 지정. collect_runs에 시작/종료/신규 건수/오류 기록.
+- 장르: goods_genre_name='콘서트'만 대상. 하위 장르나 제목에 팬미팅/FANMEETING 있으면 fanmeeting.
+- 선예매 여러 개: 목록 JSON ticket_dates에 전부 있음(상품 페이지에도 동일 배열). 글로벌 선예매만 제외.
+- 취소 마감(사용자 확인 규칙): refund_rules의 NOL 기본값(rule_key=cancel_deadline, show_weekday별)으로 계산. 화~토 공연=전날 17:00, 일 공연=토 11:00, 월 공연=비활성(비움+needs_review). 상품 페이지 cancelableTimeName이 page_hint('전일 17:00')와 다르면 비움+needs_review. 공연일 또는 마감일이 공휴일/일요일이면 비움+needs_review. 공휴일 목록은 nol.js HOLIDAYS(2026~2027, 확인 필요).
+  - 검증: ATEEZ 1/22(금)→1/21 17:00, 1/23(토)→1/22 17:00, 1/24(일)→1/23 11:00 일치.
+- upsert 기준: 공연은 show_links(vendor_id, product_url)로 찾고, 있으면 shows.last_collected_at만 갱신(제목·공연장 등 admin 수정 보호). 회차는 (show_id, starts_at) upsert. 일정은 기존 행과 (kind, label, 회차, rule_key)로 대조해 locked=true 또는 source가 collected/computed가 아닌 행(=admin 수정)은 건드리지 않음. 공지는 (vendor_id, vendor_notice_id) upsert.
+- `--dry-run --limit N --cache DIR`로 DB 없이 확인. 표본 결과: docs/samples/nol-dry-run.json.
+
+## GitHub Actions (.github/workflows/collect.yml)
+- cron `0 0,12 * * *` (UTC) = KST 09:00, 21:00. workflow_dispatch로 수동 실행 가능. COLLECT_SINCE=2026-12-08 고정(그 이전 게시 공지는 영구 제외).
+- 60일 비활성 대응: 스케줄 실행마다 마지막 커밋이 50일 이상이면 빈 커밋을 push(permissions: contents: write, GITHUB_TOKEN 사용).
+- Secrets(저장소 Settings → Secrets and variables → Actions → New repository secret): `SUPABASE_URL`(프로젝트 URL), `SUPABASE_SERVICE_KEY`(service_role 키). 프론트에는 anon 키만 쓴다.
+
+## 데이터 구조 (1단계, 마이그레이션 1개)
+- vendors: 예매처 마스터(nol만 active). refund_rules의 기본값 소유자.
+- shows: 공연(제목, 공연장, 장르, 관심 여부, last_collected_at, merged_into_id=합치기 흔적).
+- show_dates: 회차(일시). 공연일은 여기만 저장하고 schedules에는 넣지 않는다.
+- show_links: 공연↔예매처 링크(상품 URL, 원문 공지 URL). (vendor, product_url) 유일.
+- schedules: 선예매/일반예매/취소마감/취소표 지점. label로 선예매 구분. source=collected|manual|computed, computed는 rule_key와 show_date_id를 가짐. locked=true면 재계산 보호.
+- refund_rules: 취소표 규칙. show_id null=예매처 기본값, show_id 있음=공연별 덮어쓰기(같은 rule_key 대체). base+offset_days+time_of_day+date_only로 계산.
+- vendor_notices: 공지 원본. (vendor, vendor_notice_id) 유일 → 새 공지만 detail_fetched_at null로 들어와 상세 수집 대상이 됨.
+- collect_runs: 수집 실행 로그(마지막 수집 시각, 신규 건수, 오류).
+- admin_users + tk_is_admin(): admin 계정 등록. 뷰 calendar_items = schedules ∪ show_dates(kind=show_date).
+- RLS: 화면용 테이블만 select 공개, 나머지는 admin만. insert/update/delete는 is_admin()만. 수집기는 service 키로 RLS 우회. (상세는 결정 사항 참고)
+
+## 결정 사항
+- 키: service 키는 GitHub Actions secrets에만. 프론트는 anon 키만.
+- 수집 전제: 공지 목록 1페이지 + 신규 공지 상세만 읽는다.
+- '일반예매 오픈 당일 자정' = 오픈일 다음날 00:00으로 해석(offset_days=1, time 00:00). 틀리면 refund_rules 값만 바꾸면 됨.
+- 취소표 계산 함수(4번)는 아직 없음. computed 행 재계산 시 locked=true 행은 건드리지 않기로.
+- admin 등록: Supabase Auth에서 가입 후 SQL 에디터에서 1회 실행 →
+  `insert into admin_users(user_id) select id from auth.users where email = '가입한이메일';`
+- RLS 조회 범위: vendors, shows, show_dates, show_links, schedules, refund_rules는 누구나. vendor_notices, collect_runs, admin_users는 admin만. 뷰 calendar_items는 security_invoker.
+- refund_rules 'general_open_plus_7d'는 NOL 규정 확인 전까지 enabled=false.
+- 일시는 전부 timestamptz(UTC 저장). 날짜 계산(관람 N일 전, 자정 등)은 4번 구현 시 `at time zone 'Asia/Seoul'`로 KST 기준 처리하기로 함.
+- vendor_notices.parse_status: pending | ok | needs_review. 파싱 실패 공지는 버리지 않고 needs_review + parse_error로 보관.
+
+## 2번(수집) 범위 (사용자 고지)
+- 공지 상세 표본은 2개만 연다. 더 필요하면 먼저 묻는다.
+- 수집기는 목록 1페이지 + 신규 공지 상세만 읽고 요청 사이 간격을 둔다.
+- 파싱 실패 공지는 vendor_notices에 needs_review로 남긴다. 보고 10줄 이내.

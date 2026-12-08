@@ -1,0 +1,51 @@
+name: collect-nol
+
+on:
+  schedule:
+    # UTC 00:00 / 12:00 = KST 09:00 / 21:00 (GitHub 스케줄은 수 분~수십 분 늦을 수 있음)
+    - cron: "0 0,12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # keepalive 빈 커밋용
+
+concurrency:
+  group: collect-nol
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      COLLECT_SINCE: "2026-12-08"   # 이 날짜 이후 게시된 공지부터 (프로젝트 시작일)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Collect NOL ticket-open notices
+        working-directory: collector
+        run: node nol.js
+
+      # 공개 저장소는 60일간 커밋이 없으면 스케줄 워크플로가 자동 비활성화됨.
+      # 마지막 커밋이 50일 넘으면 빈 커밋을 올려 활동을 유지한다.
+      - name: Keepalive (empty commit if last commit > 50 days)
+        if: github.event_name == 'schedule'
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          days=$(( (now - last) / 86400 ))
+          echo "days since last commit: $days"
+          if [ "$days" -ge 50 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: keepalive scheduled workflow"
+            git push
+          fi

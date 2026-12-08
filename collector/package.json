@@ -1,0 +1,11 @@
+{
+  "name": "ticket-collector",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "nol": "node nol.js",
+    "nol:dry": "node nol.js --dry-run --limit 2"
+  },
+  "dependencies": {}
+}
