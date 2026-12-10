@@ -58,19 +58,32 @@
     if (!list.length) ol.innerHTML = `<li class="muted">예정된 일정이 없습니다.</li>`;
   }
 
-  function openShow(showId) { location.hash = `#/show/${showId}`; /* 상세 화면은 다음 단계 */ }
+  // 상세는 해시 라우팅(#/show/{id})이라 브라우저 뒤로 가기가 동작한다
+  function openShow(showId) { location.hash = `#/show/${showId}`; }
+  const detailId = () => (location.hash.match(/^#\/show\/([^/?]+)/) || [])[1] || null;
 
   // ---- 렌더 ----
   function render() {
     $("#month-title").textContent = `${state.year}년 ${state.month}월`;
     const items = filtered();
-    document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === state.view));
-    $("#calendar").classList.toggle("hidden", state.view !== "calendar");
-    $("#list").classList.toggle("hidden", state.view !== "list");
-    document.querySelector(".month-nav").classList.toggle("hidden", state.view !== "calendar");
-    if (state.view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow });
-    else ListView.render($("#list"), { items, todayKey, isPast, onOpenShow: openShow });
-    renderUpcoming(items);
+    const showId = detailId();
+    const view = showId ? "detail" : state.view;
+    document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+    $("#calendar").classList.toggle("hidden", view !== "calendar");
+    $("#list").classList.toggle("hidden", view !== "list");
+    $("#detail").classList.toggle("hidden", view !== "detail");
+    document.querySelector(".upcoming").classList.toggle("hidden", view === "detail");
+    document.querySelector(".filters").classList.toggle("hidden", view === "detail");
+    document.querySelector(".month-nav").classList.toggle("hidden", view !== "calendar");
+    if (view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow });
+    else if (view === "list") ListView.render($("#list"), { items, todayKey, isPast, onOpenShow: openShow });
+    else {
+      const show = state.data.shows.find((s) => s.id === showId);
+      // 상세는 필터와 무관하게 그 공연의 전체 일정을 보여준다
+      DetailView.render($("#detail"), { show, items: state.data.items.filter((i) => i.showId === showId), vendorName: state.data.vendorName, isPast });
+      window.scrollTo(0, 0);
+    }
+    if (view !== "detail") renderUpcoming(items);
   }
 
   function moveMonth(delta) {
@@ -84,7 +97,8 @@
     $("#next-month").onclick = () => moveMonth(1);
     $("#today").onclick = () => { state.year = +todayKey.slice(0, 4); state.month = +todayKey.slice(5, 7); render(); };
     $("#search").oninput = (e) => { state.q = e.target.value; render(); };
-    document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
+    document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; if (detailId()) location.hash = ""; else render(); }));
+    window.addEventListener("hashchange", () => { if (state.data) render(); });
     $("#status").textContent = "불러오는 중…";
     try {
       state.data = await Data.load();

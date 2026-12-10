@@ -79,6 +79,27 @@ button, input, select { font: inherit; }
   .day-head { top: 128px; }
 }
 
+/* 공연 상세 */
+.detail { grid-column: 1 / -1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; max-width: 760px; }
+.detail .back { margin-bottom: 8px; }
+.detail-head { margin-bottom: 8px; }
+.detail-title { font-size: 20px; margin: 6px 0 2px; line-height: 1.3; }
+.detail-venue { margin: 0; }
+.kind-tag.genre { background: var(--show-bg); color: var(--show-fg); }
+.detail-sec { border-top: 1px solid var(--line); padding: 12px 0; }
+.detail-sec h3 { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.row-main { font-weight: 600; }
+.row-sub { font-size: 12px; color: var(--muted); }
+.past-text { color: var(--past-fg); }
+.past-text .row-main { font-weight: 500; }
+.warn { color: var(--cancel-fg); font-weight: 600; }
+.link { color: #0B4EA2; font-size: 12px; text-decoration: underline; }
+.gcal { margin-left: auto; }
+.btn.small { font-size: 12px; padding: 4px 8px; text-decoration: none; }
+.small { font-size: 12px; }
+
 /* 임박한 일정 */
 .upcoming { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; align-self: start; position: sticky; top: 96px; }
 .upcoming h2 { font-size: 14px; margin: 0 0 8px; }

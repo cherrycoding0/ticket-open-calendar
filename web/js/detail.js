@@ -1,0 +1,95 @@
+// 공연 상세: 회차, 일정(구글 캘린더 링크), 예매처 링크
+window.DetailView = (() => {
+  const WD = ["일", "월", "화", "수", "목", "금", "토"];
+  const pad = (n) => String(n).padStart(2, "0");
+
+  // 구글 캘린더 "일정 만들기" 링크 (로그인 연동 없음). 시간 미정은 종일 일정
+  function gcalUrl(it, show) {
+    const text = `[${it.kind === "presale" && it.label ? it.label : it.kindLabel}] ${show.title}`;
+    let dates;
+    if (it.dateOnly) {
+      const d = it.dateKey.replace(/-/g, "");
+      const next = new Date(it.dateKey + "T00:00:00Z"); next.setUTCDate(next.getUTCDate() + 1);
+      dates = `${d}/${next.toISOString().slice(0, 10).replace(/-/g, "")}`;
+    } else {
+      const z = (d) => d.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+      const hours = it.kind === "show_date" ? 3 : 1;
+      dates = `${z(it.at)}/${z(new Date(it.at.getTime() + hours * 3600e3))}`;
+    }
+    const link = show.show_links[0]?.product_url || "";
+    const p = new URLSearchParams({ action: "TEMPLATE", text, dates, ctz: "Asia/Seoul", details: `${it.vendorName || ""}\n${link}`.trim() });
+    if (show.venue) p.set("location", show.venue);
+    return "https://calendar.google.com/calendar/render?" + p.toString();
+  }
+
+  const fmtDay = (dateKey) => { const d = new Date(dateKey + "T00:00:00Z"); return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())} (${WD[d.getUTCDay()]})`; };
+
+  function render(root, { show, items, vendorName, isPast }) {
+    if (!show) { root.innerHTML = `<p class="muted">공연을 찾을 수 없습니다.</p>`; return; }
+    const genre = show.genre === "fanmeeting" ? "팬미팅" : "콘서트";
+    const links = show.show_links || [];
+    const cancelByDate = new Map(items.filter((i) => i.kind === "cancel_deadline" && i.showDateId).map((i) => [i.showDateId, i]));
+    const dates = items.filter((i) => i.kind === "show_date").sort((a, b) => a.at - b.at);
+    const firstLink = links[0]?.product_url;
+
+    root.innerHTML = `
+      <button class="btn back" id="detail-back">‹ 뒤로</button>
+      <header class="detail-head">
+        <span class="kind-tag genre"></span>
+        <h2 class="detail-title"></h2>
+        <p class="detail-venue muted"></p>
+      </header>
+      <section class="detail-sec"><h3>회차</h3><ul class="plain" id="detail-dates"></ul></section>
+      <section class="detail-sec"><h3>일정</h3><ul class="plain" id="detail-items"></ul></section>
+      <section class="detail-sec"><h3>예매처</h3><ul class="plain" id="detail-links"></ul>
+        <p class="muted small" id="detail-collected"></p></section>`;
+    root.querySelector(".genre").textContent = genre;
+    root.querySelector(".detail-title").textContent = show.title;
+    root.querySelector(".detail-venue").textContent = show.venue || "공연장 미정";
+    root.querySelector("#detail-back").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
+
+    // 회차 + 취소 마감
+    const ul = root.querySelector("#detail-dates");
+    if (!dates.length) ul.innerHTML = `<li class="muted">회차 정보 없음</li>`;
+    for (const d of dates) {
+      const li = document.createElement("li");
+      li.className = "row" + (isPast(d) ? " past-text" : "");
+      const c = cancelByDate.get(d.showDateId);
+      li.innerHTML = `<span class="row-main"></span><span class="row-sub"></span>`;
+      li.querySelector(".row-main").textContent = `${fmtDay(d.dateKey)} ${d.time}`;
+      const sub = li.querySelector(".row-sub");
+      if (c) sub.textContent = `취소 마감 ${fmtDay(c.dateKey)} ${c.time}`;
+      else { sub.innerHTML = `<span class="warn">취소 마감 확인 필요</span> `; if (firstLink) sub.insertAdjacentHTML("beforeend", `<a class="link" target="_blank" rel="noopener"></a>`), (sub.querySelector("a").href = firstLink, sub.querySelector("a").textContent = "예매 페이지에서 확인"); }
+      ul.appendChild(li);
+    }
+
+    // 일정 목록
+    const il = root.querySelector("#detail-items");
+    for (const it of items) {
+      const li = document.createElement("li");
+      li.className = "row" + (isPast(it) ? " past-text" : "");
+      li.innerHTML = `<span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+      li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
+      li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)} ${it.time}${it.kind === "cancel_deadline" && it.label ? ` · ${it.label}` : ""}`;
+      li.querySelector(".gcal").href = gcalUrl(it, show);
+      il.appendChild(li);
+    }
+
+    // 예매처 링크
+    const ll = root.querySelector("#detail-links");
+    if (!links.length) ll.innerHTML = `<li class="muted">예매처 링크 없음</li>`;
+    for (const l of links) {
+      const li = document.createElement("li");
+      li.className = "row";
+      li.innerHTML = `<span class="row-main"></span><a class="btn small" target="_blank" rel="noopener">예매 페이지 열기</a> <a class="link" target="_blank" rel="noopener">원문 공지</a>`;
+      li.querySelector(".row-main").textContent = vendorName[l.vendor_id] || l.vendor_id;
+      li.querySelector(".btn").href = l.product_url;
+      const n = li.querySelector(".link"); if (l.notice_url) n.href = l.notice_url; else n.remove();
+      ll.appendChild(li);
+    }
+    root.querySelector("#detail-collected").textContent = show.last_collected_at
+      ? "마지막 수집 " + new Date(show.last_collected_at).toLocaleString("ko-KR", { timeZone: Data.TZ }) : "직접 추가한 공연";
+  }
+
+  return { render };
+})();

@@ -38,7 +38,7 @@ window.Data = (() => {
     for (const s of shows) {
       const vendorIds = [...new Set(s.show_links.map((l) => l.vendor_id))];
       for (const d of s.show_dates) {
-        items.push(mk(s, { id: "d:" + d.id, kind: "show_date", starts_at: d.starts_at, date_only: d.date_only, label: d.label, vendor_id: vendorIds[0] || null }, vendorName));
+        items.push(mk(s, { id: "d:" + d.id, kind: "show_date", starts_at: d.starts_at, date_only: d.date_only, label: d.label, vendor_id: vendorIds[0] || null, show_date_id: d.id }, vendorName));
       }
       for (const x of s.schedules) {
         if (!KIND_ORDER.includes(x.kind)) continue;
@@ -52,7 +52,7 @@ window.Data = (() => {
   function mk(show, x, vendorName) {
     const at = new Date(x.starts_at);
     return {
-      id: x.id, showId: show.id, title: show.title, venue: show.venue, kind: x.kind, label: x.label || null,
+      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: show.title, venue: show.venue, kind: x.kind, label: x.label || null,
       at, dateKey: dateKey(at), time: x.date_only ? "시간 미정" : timeStr(at), dateOnly: !!x.date_only,
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,
