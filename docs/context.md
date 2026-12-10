@@ -10,7 +10,7 @@
   - 3차 GRANT 적용 후 collect-nol 성공(shows 3, show_dates 4, schedules 8). 게시일 필터 제거 후 사용자가 재실행 예정(신규 14건쯤 상품 페이지 조회, 2초 간격).
   - 메모: 이 Supabase 프로젝트는 SQL 에디터로 만든 테이블에 anon/authenticated/service_role GRANT가 자동으로 붙지 않는다. 앞으로 테이블·뷰를 추가하면 GRANT도 같이 넣는다.
 - 2(수집) 완료: 2회차 실행으로 shows 17, show_dates 27, schedules 47 적재.
-- 5(화면) A단계(읽기 전용) 코드 완료(2026-12-10): 1 캘린더, 2 리스트, 3 상세, 5 Pages 워크플로(.github/workflows/pages.yml, web/만 업로드). 사이트: https://cherrycoding0.github.io/ticket-open-calendar/ — 첫 배포 성공 여부는 사용자 확인 필요(실패 시 Settings → Pages → Source를 "GitHub Actions"로). config.js에 실제 URL·publishable 키 커밋됨. 실제 DB로 공연 17·일정 74(schedules 47 + 공연일 27) 확인. admin 로그인·수정·관심·URL 추가·취소표 계산·.ics는 A단계 범위 밖.
+- 5(화면) A단계 완료(2026-12-10): 캘린더·리스트·상세·GitHub Pages 배포. 사이트 https://cherrycoding0.github.io/ticket-open-calendar/ 정상(Settings → Pages Source = GitHub Actions 설정됨, web/ push마다 자동 재배포). 찜 수(4차 마이그레이션 적용됨) 수집·필터 동작 확인: 2026-12-10 기준 공연 22개 중 찜 1,000명 이상 3개(ATEEZ 13,804 · Stray Kids 5,930 · 이창섭 1,188).
 
 ## 화면 (web/, 빌드 없음)
 - 파일: index.html, style.css, config.js(publishable 키만), js/data.js(로드·정규화), js/calendar.js(월간 그리드), js/list.js(날짜순 리스트: 날짜 헤더+D-day, 카드=시각·공연명·종류칩·예매처, 지난 일정은 "N건 보기" 토글로 접음), js/detail.js(공연 상세: 회차+회차별 취소 마감 또는 "취소 마감 확인 필요"+예매 링크, 일정 목록+구글 캘린더 링크(시간 미정은 종일, 공연일 3시간·그 외 1시간), 예매처 링크, 마지막 수집), js/app.js(상태·상단 바·임박한 일정·필터·뷰 전환·해시 라우팅 #/show/{id}, 뒤로 가기는 브라우저 history). supabase-js는 jsdelivr CDN(UMD 2.49.4).
@@ -103,6 +103,6 @@
 
 ## 찜 수 (2026-12-10 추가)
 - NOL 상품 페이지의 "N명 찜"은 SSR HTML에 없고 클라이언트가 `GET https://nol.yanolja.com/ticket/products/api/pinned-count?goodsCode={상품번호}` → `{"count":85}`로 받는다. 쿠키 없이 UA만으로 200.
-- 4차 마이그레이션 20261210000000_pinned_count.sql: shows.pinned_count, pinned_count_at. 사용자가 SQL 에디터에서 실행해야 수집기의 찜 수 갱신이 저장된다(컬럼 없으면 수집기는 경고만 내고 나머지는 정상 진행).
+- 4차 마이그레이션 20261210000000_pinned_count.sql: shows.pinned_count, pinned_count_at. 적용 완료(2026-12-10). 컬럼이 없어도 수집기는 경고만 내고 나머지는 정상 진행하도록 돼 있다.
 - 수집기: 신규 공지 처리 뒤 NOL 링크가 있는 모든 공연의 찜 수를 2초 간격으로 갱신(공연 수만큼 요청, 17건 ≈ 35초). dry-run은 신규 공지 것만 찍는다.
 - 화면: 필터 줄에 "찜 1000명 이상" 토글(app.js PINNED_MIN=1000), 상세 제목 옆에 "N명 찜".
