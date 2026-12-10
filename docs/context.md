@@ -114,8 +114,10 @@
 - 장르 필터: schGcode=GENRE_CON_ALL(콘서트), GENRE_FAN_ALL(팬클럽/팬미팅). 날짜별 목록 `listTicketOpenByDay.htm`도 있음.
 - 목록 AJAX(2026-12-10 확인): 일반 POST로 200, 1페이지 10건(li). 항목 = 티켓오픈일 1개("2026.12.11(금) 18:00"), 제목, 공지 id(csoonId → /csoon/detail.htm?csoonId=N), 등록일, 조회수, 포스터. 공연장·상품 URL·선예매/일반예매 구분은 목록에 없음.
 - 공지 상세(/csoon/detail.htm?csoonId=13471) SSR: "티켓오픈일정" 블록 ul.list_schedule > li > dl.schedule_info(dt 종류="티켓오픈 "/선예매 등, dd 일시 "2026년 12월 11일 (금) 18:00") 여러 개 가능 → 선예매/일반예매 구분 가능할 것으로 보임(표본은 1행). 기본정보는 자유 텍스트("- 공연일시 : 12월 26일 6시 - 9시", "- 공연장소 : 무신사 게러지홀") → 회차 시각은 문장 파싱 필요.
-- 상품 링크: 상세보기 버튼 onclick bannerLanding('TD','214507') → prodId. 상품 URL은 https://ticket.melon.com/performance/index.htm?prodId=214507 로 추정(함수가 외부 JS라 미확인). 상품 페이지(회차 구조, 취소 마감, 수수료 문구)는 이번에 안 열어 미확인.
-- 글로벌 구분: 목록·공지에 글로벌 표시 없음. 멜론은 글로벌 예매가 별도 사이트(global.melon?)가 아니라 같은 상품에 섞일 수 있어 미확인.
+- 상품 링크: 상세보기 버튼 onclick bannerLanding('TD','214507') → prodId. 상품 URL https://ticket.melon.com/performance/index.htm?prodId=214507 확인(일반 GET 200, 108KB).
+- 상품 페이지(2026-12-10 확인): 공연장(무신사 개러지)·공연기간(2026.12.26 - 2026.12.26)·공연시간 텍스트("2026년 12월 26일(토) 오후 6시")는 SSR. 회차 목록은 Handlebars 템플릿({{perfDay}}, {{scheduleNo}})을 클라이언트가 채움 → 회차별 구조 데이터는 SSR에 없음(엔드포인트 미확인). 회차는 공연시간 문장 파싱 또는 공연기간 날짜로 대체.
+- 취소 규정: "취소마감시간 이후 또는 관람일 당일 예매 건은 취소 불가"만 있고 마감 시각(전일 17:00 같은) 규칙 문구·요일 예외 없음 → NOL과 비교 불가(미확인). 수수료 표는 SSR: 예매 후 7일 이내 없음 / 예매 후 8일~관람일 10일 이내 장당 4,000원(10% 한도) / 9~7일 전 10% / 6~3일 전 20% / 2~1일 전 30%. NOL과 구간 동일, "예매 후 7일 이내 무료" 조건이 추가.
+- 글로벌 구분: 글로벌 예매는 별도 도메인 global.melon.com(/performance/index.htm?langCd=EN&prodId=같은 번호) → ticket.melon.com만 수집하면 됨.
 ### 티켓링크 (www.ticketlink.co.kr)
 - robots.txt: `User-agent: *` Allow / , Disallow /reserve /my /ids /facility /search, /global/*/reserve, /global/*/my → 공지·상품 페이지 허용. 글로벌 예매는 `/global/` 경로로 분리.
 - 티켓오픈 공지는 고객센터 공지사항 https://www.ticketlink.co.kr/help/notice 의 "티켓오픈" 탭. 목록은 `GET /help/getNoticeList?page=&noticeCategoryCode=TICKET_OPEN&title=&sortCode=OPEN_DATE|REGISTE_DATE` JSON(result.result.result[], result.result.paging). 헤드리스 불필요(미확인).
@@ -124,5 +126,5 @@
 - 본문(content)은 자유 텍스트: "공연 기간 : 2027년 02월 20일 (토) ~ 02월 21일(일)", "공연 시간 : 토 17시 / 일 15시", "공연 장소", 가격. 선예매/일반예매 구분은 본문·필드에 없음(표본은 일반 1건, 선예매 있는 공지는 본문 문장으로 적힐 가능성). 취소 마감·수수료 규정: 공지에 없음 → 미확인(상품 페이지 /product/{id} 확인 필요).
 - 글로벌: globalWebExposureYn=Y(예: CRAVITY 팬파티) + 글로벌 예매는 /global/ 경로. 국내 공지 목록에는 글로벌 전용 공지가 섞이지 않는 것으로 보임.
 ### 결론
-- 먼저 할 쪽: 티켓링크. 목록 JSON 한 번에 공연장·상품 URL·장르·본문까지 와서 공지 상세 조회가 필요 없다(3페이지 × 1요청). 멜론은 목록(10건/페이지) + 공지 상세 + 상품 페이지 3단계.
+- 먼저 할 쪽: 티켓링크. 목록 JSON 한 번에 공연장·상품 URL·장르·본문까지 와서 공지 상세 조회가 필요 없다(3페이지 × 1요청). 멜론은 목록(10건/페이지) + 공지 상세 + 상품 페이지 3단계이고 회차·취소 마감도 문장 파싱/미확인.
 - NOL과 합칠 기준: 공연장 이름(정규화: 공백·괄호 제거) + 첫 공연일(날짜) + 제목 유사도. 티켓링크 손태진·변진섭(이천/천안)은 NOL에도 있어 표본으로 쓸 수 있음(NOL "2027 손태진 … - 성남" 1회차 2027-02-20 vs 티켓링크 공연 기간 시작 2027-02-20, 공연장 성남아트센터 오페라하우스 동일).
