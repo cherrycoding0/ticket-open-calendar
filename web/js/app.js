@@ -6,7 +6,7 @@
   const state = {
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
-    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: false,
+    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, // 기본: 찜 PINNED_MIN명 이상만
     data: null,
   };
 
@@ -32,6 +32,7 @@
     sel.onchange = () => { state.vendor = sel.value; render(); };
     const pin = $("#pinned-filter");
     pin.textContent = `찜 ${PINNED_MIN.toLocaleString()}명 이상`;
+    pin.classList.toggle("on", state.pinnedOnly);
     pin.onclick = () => { state.pinnedOnly = !state.pinnedOnly; pin.classList.toggle("on", state.pinnedOnly); render(); };
   }
 

@@ -105,4 +105,4 @@
 - NOL 상품 페이지의 "N명 찜"은 SSR HTML에 없고 클라이언트가 `GET https://nol.yanolja.com/ticket/products/api/pinned-count?goodsCode={상품번호}` → `{"count":85}`로 받는다. 쿠키 없이 UA만으로 200.
 - 4차 마이그레이션 20261210000000_pinned_count.sql: shows.pinned_count, pinned_count_at. 적용 완료(2026-12-10). 컬럼이 없어도 수집기는 경고만 내고 나머지는 정상 진행하도록 돼 있다.
 - 수집기: 신규 공지 처리 뒤 NOL 링크가 있는 모든 공연의 찜 수를 2초 간격으로 갱신(공연 수만큼 요청, 17건 ≈ 35초). dry-run은 신규 공지 것만 찍는다.
-- 화면: 필터 줄에 "찜 1000명 이상" 토글(app.js PINNED_MIN=1000), 상세 제목 옆에 "N명 찜".
+- 화면: 필터 줄에 "찜 1000명 이상" 토글(app.js PINNED_MIN=1000, 기본 켜짐 — 끄면 전체), 상세 제목 옆에 "N명 찜".
