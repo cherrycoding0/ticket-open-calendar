@@ -106,3 +106,14 @@
 - 4차 마이그레이션 20261210000000_pinned_count.sql: shows.pinned_count, pinned_count_at. 적용 완료(2026-12-10). 컬럼이 없어도 수집기는 경고만 내고 나머지는 정상 진행하도록 돼 있다.
 - 수집기: 신규 공지 처리 뒤 NOL 링크가 있는 모든 공연의 찜 수를 2초 간격으로 갱신(공연 수만큼 요청, 17건 ≈ 35초). dry-run은 신규 공지 것만 찍는다.
 - 화면: 필터 줄에 "찜 1000명 이상" 토글(app.js PINNED_MIN=1000, 기본 켜짐 — 끄면 전체), 상세 제목 옆에 "N명 찜".
+
+## 멜론티켓·티켓링크 수집 조사 (2026-12-10, 코드 없음)
+### 멜론티켓 (ticket.melon.com)
+- robots.txt 없음(404) → 명시된 금지 경로 없음.
+- 티켓오픈소식 목록 https://ticket.melon.com/csoon/index.htm 은 껍데기(50KB)만 SSR. 목록은 `POST /csoon/ajax/listTicketOpen.htm` (form: schGcode, pageIndex, orderType, schText)로 HTML 조각을 받아 끼움. 헤드리스 불필요(일반 POST면 됨, 미확인).
+- 장르 필터: schGcode=GENRE_CON_ALL(콘서트), GENRE_FAN_ALL(팬클럽/팬미팅). 날짜별 목록 `listTicketOpenByDay.htm`도 있음.
+- 목록 항목 필드·1페이지 건수·상품 페이지 구조: AJAX 응답을 아직 안 열어 미확인.
+### 티켓링크 (www.ticketlink.co.kr)
+- robots.txt: `User-agent: *` Allow / , Disallow /reserve /my /ids /facility /search, /global/*/reserve, /global/*/my → 공지·상품 페이지 허용. 글로벌 예매는 `/global/` 경로로 분리.
+- 티켓오픈 공지는 고객센터 공지사항 https://www.ticketlink.co.kr/help/notice 의 "티켓오픈" 탭. 목록은 `GET /help/getNoticeList?page=&noticeCategoryCode=TICKET_OPEN&title=&sortCode=OPEN_DATE|REGISTE_DATE` JSON(result.result.result[], result.result.paging). 헤드리스 불필요(미확인).
+- 목록 항목(렌더 코드 기준): noticeId, title, noticeCategoryName, ticketOpenDatetime, registerDatetime, viewCount. 공연장·상품 URL·장르는 목록에 없음 → 공지 상세 /help/notice/{noticeId}에서 읽어야 함. 장르 필터 파라미터 없음(공지 분류 탭만).
