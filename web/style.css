@@ -33,6 +33,7 @@ button, input, select { font: inherit; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip-toggle { border: 1px solid transparent; border-radius: 999px; padding: 3px 10px; cursor: pointer; font-size: 12px; opacity: .45; }
 .chip-toggle.on { opacity: 1; }
+#pinned-filter { background: #FFE0E6; color: #9B1C3A; }
 .kind-presale { background: var(--presale-bg); color: var(--presale-fg); }
 .kind-general { background: var(--general-bg); color: var(--general-fg); }
 .kind-cancel_deadline { background: var(--cancel-bg); color: var(--cancel-fg); }

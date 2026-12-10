@@ -6,15 +6,17 @@
   const state = {
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
-    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "",
+    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: false,
     data: null,
   };
 
   // ---- 필터 ----
+  const PINNED_MIN = 1000; // "찜 N명 이상" 필터 기준
   function filtered() {
     const q = state.q.trim().toLowerCase();
     return state.data.items.filter((it) =>
-      state.kinds.has(it.kind) && (!state.vendor || it.vendorId === state.vendor) && (!q || it.title.toLowerCase().includes(q)));
+      state.kinds.has(it.kind) && (!state.vendor || it.vendorId === state.vendor) && (!q || it.title.toLowerCase().includes(q))
+      && (!state.pinnedOnly || (it.pinned ?? 0) >= PINNED_MIN));
   }
 
   function renderKindFilters() {
@@ -28,6 +30,9 @@
     const sel = $("#vendor-filter");
     for (const v of state.data.vendors) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.name; sel.appendChild(o); }
     sel.onchange = () => { state.vendor = sel.value; render(); };
+    const pin = $("#pinned-filter");
+    pin.textContent = `찜 ${PINNED_MIN.toLocaleString()}명 이상`;
+    pin.onclick = () => { state.pinnedOnly = !state.pinnedOnly; pin.classList.toggle("on", state.pinnedOnly); render(); };
   }
 
   // 지난 일정 판정: 시각이 지났으면 과거. 시간 미정(날짜만)은 그 날이 지나야 과거

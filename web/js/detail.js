@@ -35,7 +35,7 @@ window.DetailView = (() => {
     root.innerHTML = `
       <button class="btn back" id="detail-back">‹ 뒤로</button>
       <header class="detail-head">
-        <span class="kind-tag genre"></span>
+        <span class="kind-tag genre"></span> <span class="pinned muted small"></span>
         <h2 class="detail-title"></h2>
         <p class="detail-venue muted"></p>
       </header>
@@ -45,6 +45,7 @@ window.DetailView = (() => {
         <p class="muted small" id="detail-collected"></p></section>`;
     root.querySelector(".genre").textContent = genre;
     root.querySelector(".detail-title").textContent = show.title;
+    root.querySelector(".pinned").textContent = show.pinned_count != null ? `♥ ${show.pinned_count.toLocaleString()}명 찜` : "";
     root.querySelector(".detail-venue").textContent = show.venue || "공연장 미정";
     root.querySelector("#detail-back").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
 

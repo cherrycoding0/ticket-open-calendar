@@ -56,6 +56,37 @@ async function fetchHtml(url, cacheName) {
   return html;
 }
 
+// 찜 수: 상품 페이지가 클라이언트에서 부르는 API. 쿠키 없이 UA만으로 응답한다. 같은 2초 간격.
+const PINNED_URL = (code) => `https://nol.yanolja.com/ticket/products/api/pinned-count?goodsCode=${encodeURIComponent(code)}`;
+async function fetchPinnedCount(code) {
+  const wait = lastFetch + DELAY_MS - Date.now();
+  if (wait > 0) await sleep(wait);
+  lastFetch = Date.now();
+  const res = await fetch(PINNED_URL(code), { headers: { "user-agent": UA, accept: "application/json", "accept-language": "ko-KR,ko;q=0.9" } });
+  if (!res.ok) throw new Error(`HTTP ${res.status} pinned-count ${code}`);
+  const j = await res.json();
+  if (typeof j?.count !== "number") throw new Error(`pinned-count 형식 다름: ${JSON.stringify(j).slice(0, 80)}`);
+  return j.count;
+}
+
+// 모든 NOL 공연의 찜 수 갱신. 실패해도 수집 전체는 실패시키지 않는다(컬럼 미적용 등).
+async function refreshPinnedCounts(d) {
+  const links = await d.select("show_links", `select=show_id,vendor_product_id,shows!inner(merged_into_id)&vendor_id=eq.${VENDOR}&shows.merged_into_id=is.null`);
+  let ok = 0;
+  for (const l of links) {
+    if (!l.vendor_product_id) continue;
+    try {
+      const count = await fetchPinnedCount(l.vendor_product_id);
+      await d.update("shows", `id=eq.${l.show_id}`, { pinned_count: count, pinned_count_at: new Date().toISOString() });
+      ok++;
+    } catch (e) {
+      log(`찜 수 실패 [${l.vendor_product_id}] ${e.message}`);
+      if (/pinned_count/.test(e.message) && /column|42703|PGRST204/.test(e.message)) { log("shows.pinned_count 컬럼 없음 → 4차 마이그레이션 필요. 찜 수 갱신 중단"); break; }
+    }
+  }
+  log(`찜 수 갱신 ${ok}/${links.length}건`);
+}
+
 // ---------- Next.js flight payload ----------
 function flightText(html) {
   const chunks = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)].map((m) => JSON.parse(m[1]));
@@ -289,8 +320,10 @@ async function main() {
       const rec = buildRecords(n, product, cancelRules);
       if (err) { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, err].filter(Boolean).join("; "); }
       if (d) { const w = await writeRecords(d, rec); log(`저장 [${n.id}] ${n.title} → show ${w.showId} (+${w.inserted} ~${w.updated} skip ${w.skipped}) ${rec.notice.parse_status}`); }
+      if (DRY) { try { rec.pinned_count = await fetchPinnedCount(n.goods_code); } catch (e) { rec.pinned_count_error = e.message; } }
       results.push(rec);
     }
+    if (d) await refreshPinnedCounts(d);
     if (DRY) console.log(JSON.stringify(results.map(({ notice, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
     if (d) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });
     log(`완료: 신규 ${results.length}건, needs_review ${results.filter((r) => r.notice.parse_status !== "ok").length}건`);

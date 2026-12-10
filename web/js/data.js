@@ -24,7 +24,7 @@ window.Data = (() => {
   async function load() {
     const db = sb();
     const [{ data: shows, error: e1 }, { data: vendors, error: e2 }] = await Promise.all([
-      db.from("shows").select("id,title,venue,genre,is_favorite,last_collected_at,merged_into_id," +
+      db.from("shows").select("id,title,venue,genre,is_favorite,last_collected_at,merged_into_id,pinned_count,pinned_count_at," +
         "show_dates(id,starts_at,date_only,label)," +
         "schedules(id,kind,starts_at,date_only,label,source,vendor_id,show_date_id)," +
         "show_links(vendor_id,product_url,notice_url)").is("merged_into_id", null),
@@ -52,7 +52,7 @@ window.Data = (() => {
   function mk(show, x, vendorName) {
     const at = new Date(x.starts_at);
     return {
-      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: show.title, venue: show.venue, kind: x.kind, label: x.label || null,
+      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: show.title, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
       at, dateKey: dateKey(at), time: x.date_only ? "시간 미정" : timeStr(at), dateOnly: !!x.date_only,
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,

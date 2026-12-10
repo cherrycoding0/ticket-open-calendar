@@ -100,3 +100,9 @@
 - 공지 상세 표본은 2개만 연다. 더 필요하면 먼저 묻는다.
 - 수집기는 목록 1페이지 + 신규 공지 상세만 읽고 요청 사이 간격을 둔다.
 - 파싱 실패 공지는 vendor_notices에 needs_review로 남긴다. 보고 10줄 이내.
+
+## 찜 수 (2026-12-10 추가)
+- NOL 상품 페이지의 "N명 찜"은 SSR HTML에 없고 클라이언트가 `GET https://nol.yanolja.com/ticket/products/api/pinned-count?goodsCode={상품번호}` → `{"count":85}`로 받는다. 쿠키 없이 UA만으로 200.
+- 4차 마이그레이션 20261210000000_pinned_count.sql: shows.pinned_count, pinned_count_at. 사용자가 SQL 에디터에서 실행해야 수집기의 찜 수 갱신이 저장된다(컬럼 없으면 수집기는 경고만 내고 나머지는 정상 진행).
+- 수집기: 신규 공지 처리 뒤 NOL 링크가 있는 모든 공연의 찜 수를 2초 간격으로 갱신(공연 수만큼 요청, 17건 ≈ 35초). dry-run은 신규 공지 것만 찍는다.
+- 화면: 필터 줄에 "찜 1000명 이상" 토글(app.js PINNED_MIN=1000), 상세 제목 옆에 "N명 찜".
