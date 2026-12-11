@@ -62,6 +62,10 @@ button, input, select { font: inherit; }
 .day:nth-child(7n) { border-right: none; }
 .day.other { background: #f6f6f3; color: var(--muted); }
 .day.today .date { background: var(--fg); color: #fff; }
+/* 오늘 이전 날짜 칸: 흐리게 */
+.day.past-day { background: #f3f3f0; }
+.day.past-day .date { color: #a3a39c; }
+.dot.past-dot { background: #c4c4bd !important; }
 .date { display: inline-block; align-self: flex-start; font-size: 12px; padding: 1px 6px; border-radius: 999px; }
 .chip { display: block; width: 100%; min-width: 0; max-width: 100%; text-align: left; border: 0; border-radius: 6px; padding: 3px 6px; cursor: pointer; line-height: 1.25; }
 .chip .l1 { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -143,7 +147,7 @@ button, input, select { font: inherit; }
 .refund-group .plain { gap: 4px; }
 .refund-group .row-main { font-weight: 500; }
 .row-sub { font-size: 12px; color: var(--muted); }
-.past-text { color: var(--past-fg); }
+.past-text { color: #9a9a94; }
 .past-text .row-main { font-weight: 500; }
 .warn { color: var(--cancel-fg); font-weight: 600; }
 .link { color: #0B4EA2; font-size: 12px; text-decoration: underline; }

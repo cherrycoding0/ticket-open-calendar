@@ -25,7 +25,7 @@ window.Calendar = (() => {
       const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, dd = d.getUTCDate();
       const k = key(y, m, dd);
       const cell = document.createElement("div");
-      cell.className = "day" + (m !== month ? " other" : "") + (k === todayKey ? " today" : "");
+      cell.className = "day" + (m !== month ? " other" : "") + (k === todayKey ? " today" : "") + (k < todayKey ? " past-day" : "");
       cell.dataset.date = k;
       const date = document.createElement("span");
       date.className = "date" + (d.getUTCDay() === 0 ? " sun" : d.getUTCDay() === 6 ? " sat" : "");
@@ -38,7 +38,8 @@ window.Calendar = (() => {
         cell.setAttribute("role", "button"); cell.tabIndex = 0;
         const dots = document.createElement("div"); dots.className = "dots";
         const kinds = [...new Set(list.map((it) => it.kind))];
-        kinds.slice(0, MAX_DOTS).forEach((kind) => { const i = document.createElement("i"); i.className = "dot kind-" + kind; dots.appendChild(i); });
+        // 그 종류의 일정이 모두 지났으면 회색 점
+        kinds.slice(0, MAX_DOTS).forEach((kind) => { const i = document.createElement("i"); const allPast = isPast && list.filter((it) => it.kind === kind).every(isPast); i.className = "dot kind-" + kind + (allPast ? " past-dot" : ""); dots.appendChild(i); });
         if (list.length > MAX_DOTS) { const n = document.createElement("span"); n.className = "dot-more"; n.textContent = `+${list.length - MAX_DOTS}`; dots.appendChild(n); }
         else if (list.length > kinds.length) { const n = document.createElement("span"); n.className = "dot-more"; n.textContent = `${list.length}`; dots.appendChild(n); }
         cell.appendChild(dots);
