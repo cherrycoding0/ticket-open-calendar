@@ -116,3 +116,16 @@ button, input, select { font: inherit; }
 .u-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .u-sub { font-size: 12px; color: var(--muted); }
 .kind-tag { display: inline-block; border-radius: 4px; padding: 0 5px; font-size: 11px; margin-right: 4px; }
+
+/* B2: 체크 후 .ics, admin 편집, admin 화면 */
+.pick { margin-right: 4px; }
+.ics-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.edit-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; padding: 6px 8px; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; }
+.edit-form input, .edit-form select { border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font-size: 13px; }
+.edit-form input[type="datetime-local"] { width: 190px; }
+.lock { font-size: 11px; color: var(--muted); }
+.admin-page .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.admin-page .pair > div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--card); }
+.admin-page .cand, .admin-page .req { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.admin-page .st-pending { color: #7A5A00; } .admin-page .st-done { color: #0F5A4A; } .admin-page .st-failed, .admin-page .st-unsupported { color: var(--cancel-fg); }
+@media (max-width: 767px) { .admin-page .pair { grid-template-columns: 1fr; } }

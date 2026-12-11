@@ -63,6 +63,7 @@
     $("#login-form").classList.toggle("hidden", !!u);
     $("#login-state").classList.toggle("hidden", !u);
     $("#login-who").textContent = u ? `${u.email}${Auth.isAdmin() ? " (admin)" : " (admin 아님: 관심 표시 불가)"}` : "";
+    $("#admin-link").classList.toggle("hidden", !Auth.isAdmin());
     $("#login-link").textContent = u ? (Auth.isAdmin() ? "admin" : "로그인됨") : "관리자";
   }
 
@@ -94,32 +95,41 @@
     if (!list.length) ol.innerHTML = `<li class="muted">예정된 일정이 없습니다.</li>`;
   }
 
-  // 상세는 해시 라우팅(#/show/{id})이라 브라우저 뒤로 가기가 동작한다
+  // 상세는 해시 라우팅(#/show/{id})이라 브라우저 뒤로 가기가 동작한다. #/admin은 관리 화면
   function openShow(showId) { location.hash = `#/show/${showId}`; }
   const detailId = () => (location.hash.match(/^#\/show\/([^/?]+)/) || [])[1] || null;
+  const isAdminRoute = () => location.hash.startsWith("#/admin");
+  async function reload() { state.data = await Data.load(); render(); }
+  // admin 편집용 컨텍스트(쓰기는 RLS tk_is_admin이 막는다)
+  const adminCtx = () => ({ db: Data.client(), reload, vendorName: state.data.vendorName, shows: state.data.shows, userId: Auth.user()?.id || null });
 
   // ---- 렌더 ----
   function render() {
     $("#month-title").textContent = `${state.year}년 ${state.month}월`;
     const items = filtered();
     const showId = detailId();
-    const view = showId ? "detail" : state.view;
+    const view = isAdminRoute() ? "admin" : showId ? "detail" : state.view;
     document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
     $("#calendar").classList.toggle("hidden", view !== "calendar");
     $("#list").classList.toggle("hidden", view !== "list");
     $("#detail").classList.toggle("hidden", view !== "detail");
-    document.querySelector(".upcoming").classList.toggle("hidden", view === "detail");
-    document.querySelector(".filters").classList.toggle("hidden", view === "detail");
+    $("#admin").classList.toggle("hidden", view !== "admin");
+    document.querySelector(".upcoming").classList.toggle("hidden", view === "detail" || view === "admin");
+    document.querySelector(".filters").classList.toggle("hidden", view === "detail" || view === "admin");
     document.querySelector(".month-nav").classList.toggle("hidden", view !== "calendar");
     if (view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow });
     else if (view === "list") ListView.render($("#list"), { items, todayKey, isPast, onOpenShow: openShow });
-    else {
+    else if (view === "admin") {
+      if (Auth.isAdmin()) AdminUI.renderPage($("#admin"), adminCtx());
+      else $("#admin").innerHTML = `<button class="btn back" onclick="location.hash=''">‹ 뒤로</button><p class="muted">관리 화면은 admin 로그인 뒤에 보입니다(하단 "관리자").</p>`;
+      window.scrollTo(0, 0);
+    } else {
       const show = state.data.shows.find((s) => s.id === showId);
       // 상세는 필터와 무관하게 그 공연의 전체 일정을 보여준다
-      DetailView.render($("#detail"), { show, items: state.data.items.filter((i) => i.showId === showId), vendorName: state.data.vendorName, isPast, isAdmin: Auth.isAdmin(), onToggleFavorite: toggleFavorite });
+      DetailView.render($("#detail"), { show, items: state.data.items.filter((i) => i.showId === showId), vendorName: state.data.vendorName, isPast, isAdmin: Auth.isAdmin(), onToggleFavorite: toggleFavorite, admin: Auth.isAdmin() ? adminCtx() : null });
       window.scrollTo(0, 0);
     }
-    if (view !== "detail") renderUpcoming(items);
+    if (view !== "detail" && view !== "admin") renderUpcoming(items);
   }
 
   function moveMonth(delta) {
@@ -133,7 +143,7 @@
     $("#next-month").onclick = () => moveMonth(1);
     $("#today").onclick = () => { state.year = +todayKey.slice(0, 4); state.month = +todayKey.slice(5, 7); render(); };
     $("#search").oninput = (e) => { state.q = e.target.value; render(); };
-    document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; if (detailId()) location.hash = ""; else render(); }));
+    document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; if (detailId() || isAdminRoute()) location.hash = ""; else render(); }));
     window.addEventListener("hashchange", () => { if (state.data) render(); });
     $("#status").textContent = "불러오는 중…";
     try {

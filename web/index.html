@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>티켓 일정</title>
-  <link rel="stylesheet" href="style.css?v=20261211c" />
+  <link rel="stylesheet" href="style.css?v=20261211d" />
 </head>
 <body>
   <header class="topbar">
@@ -46,6 +46,7 @@
     </aside>
     <section id="list" class="list hidden" aria-label="날짜순 리스트"></section>
     <section id="detail" class="detail hidden" aria-label="공연 상세"></section>
+    <section id="admin" class="detail admin-page hidden" aria-label="관리"></section>
   </main>
   <footer class="foot">
     <a href="#" id="login-link" class="muted small">관리자</a>
@@ -56,18 +57,20 @@
         <button id="login-pw-btn" class="btn small" type="button">로그인</button>
         <button id="login-otp-btn" class="btn small" type="button">메일 링크로 로그인</button>
       </div>
-      <div id="login-state" class="hidden"><span id="login-who" class="small"></span> <button id="logout-btn" class="btn small" type="button">로그아웃</button></div>
+      <div id="login-state" class="hidden"><span id="login-who" class="small"></span> <a id="admin-link" class="link hidden" href="#/admin">관리 화면</a> <button id="logout-btn" class="btn small" type="button">로그아웃</button></div>
       <div id="login-msg" class="small muted"></div>
     </div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <script src="config.js?v=20261211c"></script>
-  <script src="js/data.js?v=20261211c"></script>
-  <script src="js/auth.js?v=20261211c"></script>
-  <script src="js/calendar.js?v=20261211c"></script>
-  <script src="js/list.js?v=20261211c"></script>
-  <script src="js/detail.js?v=20261211c"></script>
-  <script src="js/app.js?v=20261211c"></script>
+  <script src="config.js?v=20261211d"></script>
+  <script src="js/data.js?v=20261211d"></script>
+  <script src="js/auth.js?v=20261211d"></script>
+  <script src="js/calendar.js?v=20261211d"></script>
+  <script src="js/list.js?v=20261211d"></script>
+  <script src="js/ics.js?v=20261211d"></script>
+  <script src="js/admin.js?v=20261211d"></script>
+  <script src="js/detail.js?v=20261211d"></script>
+  <script src="js/app.js?v=20261211d"></script>
 </body>
 </html>

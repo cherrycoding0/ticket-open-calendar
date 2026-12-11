@@ -7,6 +7,7 @@
 // 환경변수(DB 모드): SUPABASE_URL, SUPABASE_SERVICE_KEY (service_role, GitHub Actions secrets에만 둔다)
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const LIST_URL = "https://nol.yanolja.com/ticket/display/upcoming";
 const LIST_FETCH_URL = LIST_URL + "?genre=concert"; // 서버가 장르 필터를 지원함 (콘서트+팬미팅)
@@ -261,9 +262,10 @@ async function writeRecords(d, rec) {
   // 회차: (show_id, starts_at) 기준 upsert. 시각 미정(date_only) 회차는 같은 날짜 행이 이미 있으면(다른 예매처 시각으로 채워진 것 포함) 그 행을 쓴다
   const kstDate = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 10);
   const dateIds = new Map(); // key: epoch ms 또는 KST 날짜
-  const current = await d.select("show_dates", `select=id,starts_at,date_only&show_id=eq.${showId}`);
+  const current = await d.select("show_dates", `select=id,starts_at,date_only,locked&show_id=eq.${showId}`);
   for (const r of current) { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); }
-  const toUpsert = rec.show_dates.filter((x) => !(x.date_only && dateIds.has(kstDate(x.starts_at))));
+  const lockedDays = new Set(current.filter((r) => r.locked).map((r) => kstDate(r.starts_at))); // admin이 고친 회차(7차 SQL locked)는 덮어쓰지 않는다
+  const toUpsert = rec.show_dates.filter((x) => !lockedDays.has(kstDate(x.starts_at))).filter((x) => !(x.date_only && dateIds.has(kstDate(x.starts_at))));
   if (toUpsert.length) {
     const rows = await d.upsert("show_dates", toUpsert.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
     for (const r of rows) { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); }
@@ -331,4 +333,6 @@ async function main() {
   }
 }
 
-main().catch((e) => { log("실패:", e.message); process.exit(1); });
+// 직접 실행일 때만 main. requests.js(URL 직접 추가)가 아래 함수들을 가져다 쓴다
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
+export { fetchHtml, parseProduct, buildRecords, writeRecords, db, PRODUCT_URL, LIST_URL, DEFAULT_CANCEL_RULES, VENDOR as NOL_VENDOR };

@@ -24,7 +24,7 @@ window.DetailView = (() => {
 
   const fmtDay = (dateKey) => { const d = new Date(dateKey + "T00:00:00Z"); return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())} (${WD[d.getUTCDay()]})`; };
 
-  function render(root, { show, items, vendorName, isPast, isAdmin, onToggleFavorite }) {
+  function render(root, { show, items, vendorName, isPast, isAdmin, onToggleFavorite, admin }) {
     if (!show) { root.innerHTML = `<p class="muted">공연을 찾을 수 없습니다.</p>`; return; }
     const refunds = items.filter((i) => i.kind === "refund_point");
     items = items.filter((i) => i.kind !== "refund_point");
@@ -45,7 +45,7 @@ window.DetailView = (() => {
         <p class="detail-venue muted"></p>
       </header>
       <section class="detail-sec"><h3>회차</h3><ul class="plain" id="detail-dates"></ul></section>
-      <section class="detail-sec"><h3>일정</h3><ul class="plain" id="detail-items"></ul></section>
+      <section class="detail-sec"><h3>일정</h3><div class="ics-bar"><label class="small"><input type="checkbox" id="pick-all" /> 모두</label><button class="btn small" id="ics-btn" type="button" disabled>체크한 0개 캘린더에 추가(.ics)</button></div><ul class="plain" id="detail-items"></ul></section>
       <section class="detail-sec" id="detail-refunds-sec"><h3>취소표 지점 <span class="muted small">(관심 공연만, 예매처 규칙으로 계산)</span></h3><ul class="plain" id="detail-refunds"></ul></section>
       <section class="detail-sec"><h3>예매처</h3><ul class="plain" id="detail-links"></ul>
         <p class="muted small" id="detail-collected"></p></section>`;
@@ -60,13 +60,15 @@ window.DetailView = (() => {
       fav.onclick = () => onToggleFavorite(show);
     }
     // 취소표 지점 목록
+    const pickable = new Map(); // 체크박스 id → item (.ics 내려받기용)
     const rl = root.querySelector("#detail-refunds");
     if (!show.is_favorite) rl.innerHTML = `<li class="muted small">관심 공연으로 표시하면 예매처 규칙으로 계산한 지점이 보입니다.</li>`;
     else if (!refunds.length) rl.innerHTML = `<li class="muted small">계산할 규칙이나 오픈 일시가 없습니다.</li>`;
     for (const it of refunds) {
       const li = document.createElement("li");
       li.className = "row" + (isPast(it) ? " past-text" : "");
-      li.innerHTML = `<span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+      li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+      li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
       li.querySelector(".kind-tag").textContent = it.label;
       li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)}${it.dateOnly ? "" : " " + it.time}`;
       li.querySelector(".row-sub").textContent = it.vendorName;
@@ -89,6 +91,7 @@ window.DetailView = (() => {
       const sub = li.querySelector(".row-sub");
       if (c) sub.textContent = c.map((x) => `취소 마감 ${fmtDay(x.dateKey)} ${x.time} · ${x.vendorName || ""}`.trim()).join("  /  ");
       else { sub.innerHTML = `<span class="warn">취소 마감 확인 필요</span> `; if (firstLink) sub.insertAdjacentHTML("beforeend", `<a class="link" target="_blank" rel="noopener"></a>`), (sub.querySelector("a").href = firstLink, sub.querySelector("a").textContent = "예매 페이지에서 확인"); }
+      if (isAdmin && admin) AdminUI.dateRow(li, d, admin);
       ul.appendChild(li);
     }
 
@@ -97,12 +100,23 @@ window.DetailView = (() => {
     for (const it of items) {
       const li = document.createElement("li");
       li.className = "row" + (isPast(it) ? " past-text" : "");
-      li.innerHTML = `<span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+      li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+      li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
       li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kind === "cancel_deadline" && it.vendorName ? `취소 마감 · ${it.vendorName}` : it.kindLabel;
       li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)} ${it.time}${it.kind === "cancel_deadline" && it.label ? ` · ${it.label}` : ""}`;
       li.querySelector(".gcal").href = gcalUrl(it, show);
+      if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
       il.appendChild(li);
     }
+    if (isAdmin && admin) AdminUI.addItemForm(il, show, dates, admin);
+
+    // 체크한 일정 → .ics (로그인 불필요)
+    const icsBtn = root.querySelector("#ics-btn"), pickAll = root.querySelector("#pick-all");
+    const picks = () => [...root.querySelectorAll(".pick:checked")].map((c) => pickable.get(c.dataset.id)).filter(Boolean);
+    const refresh = () => { const n = picks().length; icsBtn.disabled = !n; icsBtn.textContent = `체크한 ${n}개 캘린더에 추가(.ics)`; };
+    root.querySelectorAll(".pick").forEach((c) => (c.onchange = refresh));
+    pickAll.onchange = () => { root.querySelectorAll(".pick").forEach((c) => (c.checked = pickAll.checked)); refresh(); };
+    icsBtn.onclick = () => ICS.download(picks().sort((a, b) => a.at - b.at), show);
 
     // 예매처 링크
     const ll = root.querySelector("#detail-links");

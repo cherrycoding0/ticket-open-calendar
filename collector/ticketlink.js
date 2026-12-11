@@ -9,6 +9,7 @@
 // 환경변수(DB 모드): SUPABASE_URL, SUPABASE_SERVICE_KEY (GitHub Actions secrets에만 둔다)
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { HOLIDAYS, HOLIDAY_YEARS } from "./holidays.js";
 
 const VENDOR = "ticketlink";
@@ -251,11 +252,11 @@ async function loadExistingShows(d) {
 // 판정: merge(확실) / candidate(애매, 따로 넣고 표시) / new
 //  merge: 공연장·첫 공연일 일치 & 제목 유사도≥0.45, 또는 첫 회차 날짜+시각 일치 & 제목 유사도≥0.85(공연장 표기가 달라도),
 //         또는 한쪽 회차가 시간 미정이면 날짜 일치 & 제목 유사도≥0.85
-function matchShow(rec, existing) {
+function matchShow(rec, existing, vendor = VENDOR) {
   const v = normVenue(rec.show.venue), t = normTitle(rec.show.title);
   let best = null;
   for (const e of existing) {
-    if (e.vendors.includes(VENDOR)) continue; // 이미 티켓링크 링크가 있는 공연은 product_url로 찾는다
+    if (e.vendors.includes(vendor)) continue; // 이미 이 예매처 링크가 있는 공연은 product_url로 찾는다
     const ev = normVenue(e.venue);
     const venueMatch = !!(v && ev && (v === ev || v.includes(ev) || ev.includes(v)));
     const dateMatch = !!(rec.first_date && e.first_date && rec.first_date === e.first_date);
@@ -270,6 +271,14 @@ function matchShow(rec, existing) {
     if (!best || score > best.score) best = { verdict, score, show: e, venueMatch, dateMatch, timeMatch, sim: +sim.toFixed(2) };
   }
   return best || { verdict: "new" };
+}
+
+// admin이 "다른 공연"으로 답한 쌍(merge_decisions): "a|b" 양방향
+async function loadDecisions(d) {
+  const rows = await d.select("merge_decisions", "select=show_id,other_show_id").catch((e) => { log("merge_decisions 조회 실패(7차 SQL 전?):", e.message.slice(0, 80)); return []; });
+  const s = new Set();
+  for (const r of rows) { s.add(`${r.show_id}|${r.other_show_id}`); s.add(`${r.other_show_id}|${r.show_id}`); }
+  return s;
 }
 
 // ---------- Supabase REST ----------
@@ -332,12 +341,13 @@ async function writeRecords(d, rec, match) {
   //  date_only=false인 기존 행(원본 시각 또는 admin 입력)은 건드리지 않는다. 기존에 없는 날짜는 추가한다.
   const dateIds = new Map(); // key: epoch ms 또는 KST 날짜
   const remember = (r) => { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); };
-  const current = await d.select("show_dates", `select=id,starts_at,date_only&show_id=eq.${showId}`);
+  const current = await d.select("show_dates", `select=id,starts_at,date_only,locked&show_id=eq.${showId}`);
   for (const r of current) remember(r);
   const toUpsert = [];
   for (const x of rec.show_dates) {
     const sameDay = current.find((r) => kstDate(r.starts_at) === kstDate(x.starts_at));
     if (!sameDay) { toUpsert.push(mode === "own" ? x : { ...x, time_source: VENDOR }); continue; }
+    if (sameDay.locked) continue; // admin이 고친 회차(7차 SQL locked)는 덮어쓰지 않는다
     if (sameDay.date_only && !x.date_only && mode === "merged") {
       await d.update("show_dates", `id=eq.${sameDay.id}`, { starts_at: x.starts_at, date_only: false, time_source: VENDOR });
       sameDay.starts_at = x.starts_at; sameDay.date_only = false; remember(sameDay);
@@ -402,17 +412,19 @@ async function main() {
 
     // 4) 파싱 + 합치기 판정
     const existing = d ? await loadExistingShows(d) : [];
+    const decided = d ? await loadDecisions(d) : new Set();
     const defaultRule = await cancelRuleFor(d, null);
     const results = [];
     for (const n of fresh) {
       // 이미 아는 상품이면 그 공연의 덮어쓰기 규칙을 먼저 본다
-      let rule = defaultRule;
+      let rule = defaultRule, knownShowId = null;
       if (d && n.productId) {
         const known = await d.select("show_links", `select=show_id&vendor_id=eq.${VENDOR}&product_url=eq.${encodeURIComponent(PRODUCT_URL(String(n.productId)))}`);
-        if (known.length) rule = await cancelRuleFor(d, known[0].show_id);
+        if (known.length) { knownShowId = known[0].show_id; rule = await cancelRuleFor(d, knownShowId); }
       }
       const rec = buildRecords(n, rule);
-      const match = matchShow(rec, existing);
+      let match = matchShow(rec, existing);
+      if (match.verdict === "candidate" && knownShowId && decided.has(`${knownShowId}|${match.show.id}`)) match = { verdict: "new" }; // admin이 "다른 공연"으로 답한 쌍
       if (match.verdict === "candidate") { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, `합치기 후보: ${match.show.title} (${match.show.id})`].filter(Boolean).join("; "); }
       if (!DRY) { const w = await writeRecords(d, rec, match); log(`저장 [${n.noticeId}] ${rec.show.title} → ${w}`); }
       results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, timeMatch: match.timeMatch, titleSim: match.sim } });
@@ -426,4 +438,5 @@ async function main() {
   }
 }
 
-main().catch((e) => { log("실패:", e.message); process.exit(1); });
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
+export { fetchListPage, buildRecords, matchShow, loadExistingShows, loadDecisions, writeRecords, cancelRuleFor, db, PRODUCT_URL, CONCERT_SUB_CATEGORY, VENDOR as TL_VENDOR, clean };

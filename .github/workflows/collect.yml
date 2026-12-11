@@ -34,6 +34,13 @@ jobs:
         with:
           node-version: "20"
 
+      # admin이 화면에서 넣은 URL(url_requests)을 먼저 처리한다. 상품 페이지 1개당 1회 요청, 2초 간격
+      - name: Process URL requests (admin-added product URLs)
+        id: requests
+        continue-on-error: true
+        working-directory: collector
+        run: node requests.js
+
       # 예매처별 단계. 한쪽이 실패해도 다른 쪽은 돈다(continue-on-error), 마지막에 실패 여부를 모아 잡 상태로 올린다.
       - name: Collect NOL ticket-open notices
         id: nol
@@ -53,9 +60,9 @@ jobs:
           fi
 
       - name: Report collector failures
-        if: steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure'
+        if: steps.requests.outcome == 'failure' || steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure'
         run: |
-          echo "nol: ${{ steps.nol.outcome }}, ticketlink: ${{ steps.ticketlink.outcome }}"
+          echo "requests: ${{ steps.requests.outcome }}, nol: ${{ steps.nol.outcome }}, ticketlink: ${{ steps.ticketlink.outcome }}"
           exit 1
 
       # 공개 저장소는 60일간 커밋이 없으면 스케줄 워크플로가 자동 비활성화됨.

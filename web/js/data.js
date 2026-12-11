@@ -20,6 +20,9 @@ window.Data = (() => {
   const fmtTime = new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
   const dateKey = (d) => fmtDate.format(d);
   const timeStr = (d) => fmtTime.format(d).replace(/^24/, "00");
+  // datetime-local 입력용 KST 문자열 'YYYY-MM-DDTHH:MM' ↔ ISO(+09:00)
+  const kstLocal = (d) => `${dateKey(d)}T${timeStr(d)}`;
+  const fromKstLocal = (v) => (v ? `${v.length === 10 ? v + "T00:00" : v}:00+09:00` : null);
 
   async function load() {
     const db = sb();
@@ -117,5 +120,5 @@ window.Data = (() => {
     };
   }
 
-  return { load, rebuild, build, refundPoints, client: sb, KIND_LABEL, KIND_ORDER, dateKey, timeStr, TZ };
+  return { load, rebuild, build, refundPoints, client: sb, KIND_LABEL, KIND_ORDER, dateKey, timeStr, kstLocal, fromKstLocal, TZ };
 })();

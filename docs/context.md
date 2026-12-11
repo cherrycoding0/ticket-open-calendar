@@ -153,4 +153,13 @@
 - 관심 토글 뒤 Data.rebuild(data)로 items 재계산(원본은 data.raw).
 - Supabase 설정 필요(사용자): Authentication → URL Configuration → Redirect URLs에 https://cherrycoding0.github.io/ticket-open-calendar/** 추가만 한다. Site URL은 바꾸지 않는다(같은 프로젝트를 쓰는 방명록의 인증 메일이 그 값을 쓰기 때문). 대신 메일 링크 호출에 emailRedirectTo=config.js의 SITE_URL을 명시한다(허용 목록에 있으면 그 주소로 돌아옴). 비밀번호 로그인은 redirect가 없어 설정 무관. Authentication → Users → Add user(이메일+비밀번호, Auto Confirm). 그 뒤 supabase/admin_user.sql(이메일 바꿔서) 실행해 admin_users에 등록.
 - 검증(DB 기준, 손태진 성남 관심 가정): 2/21 회차 지점 = 2/11 관람 10일 전, 2/14 7일 전, 2/18 3일 전(NOL·티켓링크 합침). 그 외 12/11 00:00 오픈 당일 자정(둘 다), 12/11 미입금분(NOL), 12/17 19:00 오픈+7일(티켓링크).
-- B2 이후는 사용자가 따로 보낼 때까지 시작하지 않는다.
+
+## B2단계: 정보 수정, URL 직접 추가, 합치기 후보, .ics (2026-12-11 코드·배포 완료, 7차 SQL 대기)
+- 7차 SQL supabase/migrations/20261211000002_admin_edit.sql(사용자 실행 필요): show_dates.locked, url_requests(대기 URL), merge_decisions("다른 공연" 쌍). 새 테이블은 RLS(admin_only, tk_is_admin) + GRANT(service_role, authenticated). 실행 전에는 회차 수정·URL 추가·다른 공연 버튼이 "7차 SQL 필요" 안내로 실패한다.
+- web/js/admin.js(AdminUI): admin에게만 붙는 편집 UI + 관리 화면(#/admin, 하단 로그인 상태의 "관리 화면" 링크).
+  - 상세 편집: 회차 "수정"(show_dates.starts_at, date_only=false, locked=true, time_source=null), 일정 "수정/삭제"(schedules kind·starts_at·label·show_date_id, locked=true), "+ 일정 추가"(source=manual, locked=true, 예매처 선택). 수집기는 locked 행과 locked 회차의 같은 날짜를 건드리지 않는다(nol.js·ticketlink.js show_dates select에 locked 포함).
+  - 합치기 후보: vendor_notices parse_status=needs_review & parse_error "합치기 후보: 제목 (uuid)"에서 쌍을 뽑아 나란히 표시. "합치기"=mergeShows(기존 행 안 지움: 회차는 같은 날짜 없으면 옮기고, 있으면 시간 미정만 채우고 취소 마감의 show_date_id를 대상 회차로 바꿈 → show_links·schedules·vendor_notices show_id 이동 → merged_into_id). "다른 공연"=merge_decisions insert + 공지 parse_status ok. 수집기(ticketlink main, requests)는 decided 쌍이면 후보로 올리지 않는다.
+  - URL 직접 추가: NOL(nol.yanolja.com/ticket/products/N)·티켓링크(ticketlink.co.kr/product/N)만 pending, 그 외 unsupported로 저장. 목록에 대기/완료/실패/지원 안 함 + 결과 문구 + 공연 링크.
+- collector/requests.js: collect.yml의 첫 단계(node requests.js, continue-on-error). url_requests pending 20건까지 순서대로. NOL: 상품 페이지 1회 → parseProduct → 공지 없이 pseudo notice(bookingOpenTime이 epoch/ISO면 일반예매로) → ticketlink.matchShow(…, "nol")로 합치기 판정 → merge면 show_links만 추가 후 nol.writeRecords(product_url로 찾아 회차·일정 채움). 티켓링크: 상품 페이지 파싱기가 없어 공지 목록 1~3페이지에서 productId를 찾는다(없으면 failed: 이미 오픈된 상품). nol.js·ticketlink.js는 직접 실행일 때만 main을 돌리고 함수를 export한다. dry-run: `node requests.js --dry-run --url URL [--cache ../docs/samples]`(ANON 키로 판정만).
+- .ics(web/js/ics.js, 로그인 불필요): 상세 일정 목록·취소표 지점에 체크박스, "모두", "체크한 N개 캘린더에 추가(.ics)". VTIMEZONE Asia/Seoul, 시각 있는 건 TZID, 날짜만은 VALUE=DATE 종일. 파일명=공연 제목.ics.
+- 미확인: admin 로그인 상태의 편집·합치기·URL 추가는 계정이 없어 실제 클릭 검증 못 함(코드·문법·dry-run만). 다음 단계는 사용자가 보낼 때까지 시작하지 않는다.
