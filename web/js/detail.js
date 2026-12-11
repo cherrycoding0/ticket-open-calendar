@@ -61,13 +61,13 @@ window.DetailView = (() => {
     }
     // 취소표 지점 목록
     const pickable = new Map(); // 체크박스 id → item (.ics 내려받기용)
+    const shortDay = (d) => { const x = new Date(d.dateKey + "T00:00:00Z"); return `${x.getUTCMonth() + 1}/${x.getUTCDate()} (${WD[x.getUTCDay()]})${d.dateOnly ? "" : " " + d.time}`; };
     const rl = root.querySelector("#detail-refunds");
     if (!show.is_favorite) rl.innerHTML = `<li class="muted small">관심 공연으로 표시하면 예매처 규칙으로 계산한 지점이 보입니다.</li>`;
     else if (!refunds.length) rl.innerHTML = `<li class="muted small">계산할 규칙이나 오픈 일시가 없습니다.</li>`;
     // 회차별로 묶는다(회차 기준 지점은 그 회차 아래, 오픈 기준 지점은 "예매 오픈 기준"). 내용이 같은 회차끼리는 "1/22, 1/23 회차"로 합친다. 날짜만 표시(시간 미정 문구 없음)
     const datesAll = items.filter((i) => i.kind === "show_date").sort((a, b) => a.at - b.at);
     const byDateId = new Map(datesAll.map((d) => [d.showDateId, d]));
-    const shortDay = (d) => { const x = new Date(d.dateKey + "T00:00:00Z"); return `${x.getUTCMonth() + 1}/${x.getUTCDate()} (${WD[x.getUTCDay()]})${d.dateOnly ? "" : " " + d.time}`; };
     const perDate = new Map();
     for (const it of refunds) { const k = it.showDateId && byDateId.has(it.showDateId) ? it.showDateId : "open"; if (!perDate.has(k)) perDate.set(k, []); perDate.get(k).push(it); }
     const groups = new Map();
@@ -85,7 +85,7 @@ window.DetailView = (() => {
       for (const it of list) {
         const li = document.createElement("li");
         li.className = "row" + (isPast(it) ? " past-text" : "");
-        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
         li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
         li.querySelector(".kind-tag").textContent = it.label;
         li.querySelector(".row-main").textContent = shortDay(it);
@@ -120,10 +120,11 @@ window.DetailView = (() => {
     for (const it of items) {
       const li = document.createElement("li");
       li.className = "row" + (isPast(it) ? " past-text" : "");
-      li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+      li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"><span class="d-long"></span><span class="d-short"></span> <span class="d-time"></span></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
       li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
+      li.querySelector(".d-long").textContent = fmtDay(it.dateKey); li.querySelector(".d-short").textContent = shortDay({ dateKey: it.dateKey, dateOnly: true }); li.querySelector(".d-time").textContent = it.time;
       li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kind === "cancel_deadline" && it.vendorName ? `취소 마감 · ${it.vendorName}` : it.kindLabel;
-      li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)} ${it.time}`;
+
       li.querySelector(".gcal").href = gcalUrl(it, show);
       if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
       il.appendChild(li);

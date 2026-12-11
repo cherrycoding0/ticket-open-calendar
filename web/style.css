@@ -143,6 +143,11 @@ button, input, select { font: inherit; }
 .gcal { margin-left: auto; flex: 0 0 auto; white-space: nowrap; }
 /* 일정·취소표 지점 줄: 본문은 basis 0으로 줄여서 "구글 캘린더에 추가"가 같은 줄 오른쪽에 남는다 */
 #detail-items .row-main, .refund-group .row-main { flex: 1 1 0; }
+.d-short { display: none; }
+@media (max-width: 767px) {
+  .d-long { display: none; } .d-short { display: inline; } /* 좁은 폭: 짧은 날짜, "구글 캘린더" */
+  .refund-group .row-sub { flex: 1 1 100%; order: 8; padding-left: 24px; } /* 예매처 이름은 둘째 줄 */
+}
 .btn.small { font-size: 12px; padding: 4px 8px; text-decoration: none; }
 .small { font-size: 12px; }
 
