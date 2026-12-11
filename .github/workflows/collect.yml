@@ -59,10 +59,16 @@ jobs:
             node ticketlink.js
           fi
 
+      - name: Collect Melon ticket-open notices
+        id: melon
+        continue-on-error: true
+        working-directory: collector
+        run: node melon.js
+
       - name: Report collector failures
-        if: steps.requests.outcome == 'failure' || steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure'
+        if: steps.requests.outcome == 'failure' || steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure' || steps.melon.outcome == 'failure'
         run: |
-          echo "requests: ${{ steps.requests.outcome }}, nol: ${{ steps.nol.outcome }}, ticketlink: ${{ steps.ticketlink.outcome }}"
+          echo "requests: ${{ steps.requests.outcome }}, nol: ${{ steps.nol.outcome }}, ticketlink: ${{ steps.ticketlink.outcome }}, melon: ${{ steps.melon.outcome }}"
           exit 1
 
       # 공개 저장소는 60일간 커밋이 없으면 스케줄 워크플로가 자동 비활성화됨.

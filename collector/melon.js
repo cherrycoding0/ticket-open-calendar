@@ -15,14 +15,15 @@ const LIST_API = BASE + "/csoon/ajax/listTicketOpen.htm";
 const NOTICE_URL = (id) => `${BASE}/csoon/detail.htm?csoonId=${id}`;
 const PRODUCT_URL = (prodId) => `${BASE}/performance/index.htm?prodId=${prodId}`;
 const GENRES = ["GENRE_CON_ALL", "GENRE_FAN_ALL"];
-const MAX_AGE_DAYS = 30; // 등록일이 이보다 오래된 공지(팬 목록은 몇 달 전 것까지 섞임)는 건너뛴다
+// 지난 공지 거르기: 목록의 티켓오픈일("2026.12.11(금) 18:00")이 오늘(KST) 이전이면 상세를 열지 않고 건너뛴다.
+// 목록에 일시가 없는 것("오픈일정 보기")은 상세를 연 뒤 오픈 일정·공연일 중 하나라도 오늘 이후일 때만 넣는다.
 const KST = "+09:00";
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const DRY = flag("--dry-run");
-const LIMIT = Number(opt("--limit", DRY ? 3 : 100));
+const LIMIT = Number(opt("--limit", DRY ? 3 : 25)); // 한 번 실행에 최대 25건(공지 상세 요청 상한), 나머지는 다음 실행
 const CACHE = opt("--cache", null);
 const ONLY = opt("--ids", "").split(",").map((s) => s.trim()).filter(Boolean);
 const log = (...a) => console.error("[melon]", ...a);
@@ -143,9 +144,10 @@ async function main() {
   try {
     const all = [];
     for (const g of GENRES) { const html = await fetchList(g); if (!html) continue; const items = parseList(html, g); log(`목록 ${g} ${items.length}건`); all.push(...items); }
-    const cutoff = new Date(Date.now() - MAX_AGE_DAYS * 864e5).toISOString().slice(0, 10);
-    const targets = all.filter((n) => !n.reg_date || n.reg_date >= cutoff).filter((n) => !ONLY.length || ONLY.includes(n.csoonId));
-    log(`대상 ${targets.length}건 (등록일 ${cutoff} 이후)`);
+    const today = tl.kstDate(new Date());
+    const listDate = (n) => { const m = (n.open_text || "").match(/(\d{4})\.(\d{2})\.(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; };
+    const targets = all.filter((n) => { const d = listDate(n); return !d || d >= today; }).filter((n) => !ONLY.length || ONLY.includes(n.csoonId));
+    log(`대상 ${targets.length}건 (목록 티켓오픈일 ${today} 이후 또는 미표기)`);
     let known = new Set();
     if (d && !DRY) known = new Set((await d.select("vendor_notices", `select=vendor_notice_id&vendor_id=eq.${VENDOR}`)).map((x) => x.vendor_notice_id));
     const fresh = targets.filter((n) => !known.has(n.csoonId)).slice(0, LIMIT);
@@ -157,6 +159,13 @@ async function main() {
       const html = await fetchNotice(n.csoonId); // 공지 상세 1회
       const det = html ? parseNotice(html) : null;
       const rec = buildRecords(n, det);
+      // 오픈 일정·공연일이 전부 오늘 이전이면 저장하지 않는다(상세는 이미 열었으므로 vendor_notices만 ok+"지남" 메모로 남겨 다음 실행에서 다시 열지 않게)
+      const future = [...rec.schedules.map((s) => s.starts_at), ...rec.show_dates.map((x) => x.starts_at)].some((iso) => iso.slice(0, 10) >= today);
+      if (det && !future) {
+        log(`지남 [${n.csoonId}] ${rec.show.title}`);
+        if (!DRY) await d.insert("vendor_notices", { ...rec.notice, parse_status: "ok", parse_error: "오픈 일정·공연일 모두 지남 → 저장 안 함" }).catch((e) => log("skipped 기록 실패:", e.message));
+        continue;
+      }
       if (!det) { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, "공지 상세 미수집(캐시 없음)"].filter(Boolean).join("; "); }
       let match = tl.matchShow(rec, existing, VENDOR);
       if (match.verdict === "candidate" && d) {
