@@ -149,6 +149,28 @@ button, input, select { font: inherit; }
 .row-sub { font-size: 12px; color: var(--muted); }
 .past-text { color: #9a9a94; }
 .past-text .row-main { font-weight: 500; }
+/* 상세: 지난 줄은 흐리게 + "종료", 체크박스·구글 캘린더 비활성 (admin 수정 버튼·폼은 그대로) */
+.row.is-past > :not(.btn):not(.edit-form) { opacity: .45; }
+.row.is-past .row-main { font-weight: 500; }
+.end-tag { display: inline-block; font-size: 10px; font-weight: 600; line-height: 15px; color: #fff; background: #8a8a84; border-radius: 3px; padding: 0 4px; margin-left: 5px; vertical-align: 1px; white-space: nowrap; }
+.gcal.disabled { color: #9a9a94; text-decoration: none; pointer-events: none; cursor: default; }
+.pick:disabled { cursor: default; }
+.nw { white-space: nowrap; }
+.v-name { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 5px; white-space: nowrap; }
+/* 날짜·시각은 말줄임 없이, 좁으면 줄바꿈 */
+#detail-items .row-main, #detail-dates .row-main, .refund-group .row-main { white-space: normal; overflow: visible; text-overflow: clip; }
+#detail-items .item-head { font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 6px; }
+#detail-items .item-head:first-child { margin-top: 0; }
+/* 예매 오픈 기준·회차 박스: 지점이 모두 지나면 회색, 기본 접힘 */
+.refund-group.done { background: var(--past-bg); }
+.refund-group.done > h4 { color: var(--past-fg); cursor: pointer; margin: 0; min-height: 32px; display: flex; align-items: center; }
+.refund-group.done > h4::before { content: "▾"; margin-right: 6px; font-size: 11px; }
+.refund-group.done.collapsed > h4::before { content: "▸"; }
+.refund-group.done:not(.collapsed) > h4 { margin-bottom: 4px; }
+.refund-group.collapsed > ul { display: none; }
+/* 링크 버튼: 글자 세로 가운데 */
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+#detail-links .btn { min-height: 44px; padding-top: 0; padding-bottom: 0; }
 .warn { color: var(--cancel-fg); font-weight: 600; }
 .link { color: #0B4EA2; font-size: 12px; text-decoration: underline; }
 .gcal { margin-left: auto; flex: 0 0 auto; white-space: nowrap; }

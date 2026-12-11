@@ -78,6 +78,18 @@ window.DetailView = (() => {
     const dates = items.filter((i) => i.kind === "show_date").sort((a, b) => a.at - b.at);
     const dateOf = new Map(allDates.map((d) => [d.showDateId, d]));
     const firstLink = links[0]?.product_url;
+    // 예매처가 여러 곳일 때만 줄마다 예매처 이름을 작게 붙인다
+    const multiVendor = new Set(links.map((l) => l.vendor_id)).size > 1;
+    const vTag = (name) => (multiVendor && name ? `<span class="v-name"></span>` : "");
+    const setV = (li, name) => { const v = li.querySelector(".v-name"); if (v) v.textContent = "· " + name; };
+    // 지난 줄: 흐리게 + "종료", 체크박스·구글 캘린더 비활성(.ics 묶음에서도 빠짐)
+    const END = `<span class="end-tag">종료</span>`;
+    function markPast(li) {
+      li.classList.add("is-past");
+      const p = li.querySelector(".pick"); if (p) { p.disabled = true; delete p.dataset.id; }
+      const g = li.querySelector(".gcal"); if (g) { g.removeAttribute("href"); g.setAttribute("aria-disabled", "true"); g.classList.add("disabled"); }
+      li.querySelector(".kind-tag:not(.genre)")?.classList.add("past");
+    }
 
     root.innerHTML = `
       <button class="btn back" id="detail-back">‹ 뒤로</button>
@@ -125,17 +137,27 @@ window.DetailView = (() => {
     for (const { titles, items: list } of groups.values()) {
       const g = document.createElement("li"); g.className = "refund-group";
       g.innerHTML = `<h4></h4><ul class="plain"></ul>`;
-      g.querySelector("h4").textContent = titles[0] === "예매 오픈 기준" ? titles[0] : `${titles.join(", ")} 회차`;
+      const h = g.querySelector("h4");
+      const name = titles[0] === "예매 오픈 기준" ? titles[0] : `${titles.join(", ")} 회차`;
+      // 안의 지점이 모두 지났으면: 회색 박스, 제목 "· 종료", 기본 접힘(제목 눌러 펼침)
+      const done = list.every(isPast);
+      h.textContent = done ? `${name} · 종료` : name;
+      if (done) {
+        g.classList.add("done", "collapsed");
+        h.setAttribute("role", "button"); h.tabIndex = 0; h.setAttribute("aria-expanded", "false");
+        const tog = () => { const c = g.classList.toggle("collapsed"); h.setAttribute("aria-expanded", String(!c)); };
+        h.onclick = tog; h.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } };
+      }
       const gl = g.querySelector("ul");
       for (const it of list) {
         const li = document.createElement("li");
-        li.className = "row" + (isPast(it) ? " past-text" : "");
-        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
-        li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
+        li.className = "row";
+        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"><span class="nw d-date"></span>${isPast(it) ? END : ""}${vTag(it.vendorName)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
         li.querySelector(".kind-tag").textContent = it.label;
-        li.querySelector(".row-main").textContent = shortDay(it);
-        li.querySelector(".row-sub").textContent = it.vendorName;
-        li.querySelector(".gcal").href = gcalUrl(it, show, dateOf);
+        li.querySelector(".d-date").textContent = shortDay(it);
+        setV(li, it.vendorName);
+        if (isPast(it)) markPast(li);
+        else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
         gl.appendChild(li);
       }
       rl.appendChild(g);
@@ -149,7 +171,7 @@ window.DetailView = (() => {
       const times = focusDates.filter((d) => !d.dateOnly).map((d) => d.time).join(", ");
       bar.querySelector(".focus-title").textContent = `${shortDay({ dateKey: focusDate, dateOnly: true })}${times ? " " + times : ""} 회차${vendorsOf ? ` · ${vendorsOf} 기준` : ""}`;
       bar.querySelector("#focus-all").href = `#/show/${show.id}`;
-      const focusItems = [...refunds, ...items.filter((i) => i.kind === "show_date" || i.kind === "cancel_deadline")].sort((a, b) => a.at - b.at);
+      const focusItems = [...refunds, ...items.filter((i) => i.kind === "show_date" || i.kind === "cancel_deadline")].filter((i) => !isPast(i)).sort((a, b) => a.at - b.at); // 지난 일정은 .ics에서 뺀다
       bar.querySelector("#focus-ics").disabled = !focusItems.length;
       bar.querySelector("#focus-ics").onclick = () => ICS.download(focusItems, show, { siteUrl: deepLink(show, focusDate) });
       bar.querySelector("#focus-copy").onclick = (e) => copyText(deepLink(show, focusDate), e.currentTarget);
@@ -169,31 +191,39 @@ window.DetailView = (() => {
     if (!dates.length) ul.innerHTML = `<li class="muted">회차 정보 없음</li>`;
     for (const d of dates) {
       const li = document.createElement("li");
-      li.className = "row" + (isPast(d) ? " past-text" : "");
+      li.className = "row";
       const c = cancelByDate.get(d.showDateId);
-      li.innerHTML = `<span class="row-main"></span><span class="row-sub"></span><button class="btn small copy-link" type="button" title="이 회차 딥링크 복사">이 회차 링크 복사</button>`;
-      li.querySelector(".row-main").textContent = `${fmtDay(d.dateKey)} ${d.time}`;
+      li.innerHTML = `<span class="row-main"><span class="nw d-date"></span> <span class="nw d-time"></span>${isPast(d) ? END : ""}</span><span class="row-sub"></span><button class="btn small copy-link" type="button" title="이 회차 딥링크 복사">이 회차 링크 복사</button>`;
+      li.querySelector(".d-date").textContent = fmtDay(d.dateKey); li.querySelector(".d-time").textContent = d.time;
+      if (isPast(d)) markPast(li);
       li.querySelector(".copy-link").onclick = (e) => copyText(deepLink(show, d.dateKey), e.currentTarget);
       const sub = li.querySelector(".row-sub");
-      if (c) sub.textContent = c.map((x) => `취소 마감 ${fmtDay(x.dateKey)} ${x.time} · ${x.vendorName || ""}`.trim()).join("  /  ");
+      if (c) sub.textContent = c.map((x) => `취소 마감 ${fmtDay(x.dateKey)} ${x.time}${multiVendor && x.vendorName ? " · " + x.vendorName : ""}`).join("  /  ");
       else { sub.innerHTML = `<span class="warn">취소 마감 확인 필요</span> `; if (firstLink) sub.insertAdjacentHTML("beforeend", `<a class="link" target="_blank" rel="noopener"></a>`), (sub.querySelector("a").href = firstLink, sub.querySelector("a").textContent = "예매 페이지에서 확인"); }
       if (isAdmin && admin) AdminUI.dateRow(li, d, admin);
       ul.appendChild(li);
     }
 
     // 일정 목록
+    // 세 묶음(예매 / 공연일 / 취소 마감), 묶음 안은 시간순
     const il = root.querySelector("#detail-items");
-    for (const it of items) {
-      const li = document.createElement("li");
-      li.className = "row" + (isPast(it) ? " past-text" : "");
-      li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"><span class="d-long"></span><span class="d-short"></span> <span class="d-time"></span></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
-      li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
-      li.querySelector(".d-long").textContent = fmtDay(it.dateKey); li.querySelector(".d-short").textContent = shortDay({ dateKey: it.dateKey, dateOnly: true }); li.querySelector(".d-time").textContent = it.time;
-      li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kind === "cancel_deadline" && it.vendorName ? `취소 마감 · ${it.vendorName}` : it.kindLabel;
-
-      li.querySelector(".gcal").href = gcalUrl(it, show, dateOf);
-      if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
-      il.appendChild(li);
+    const SECTIONS = [["예매", ["presale", "general"]], ["공연일", ["show_date"]], ["취소 마감", ["cancel_deadline"]]];
+    for (const [head, kinds] of SECTIONS) {
+      const part = items.filter((it) => kinds.includes(it.kind)).sort((a, b) => a.at - b.at);
+      if (!part.length) continue;
+      const h = document.createElement("li"); h.className = "item-head"; h.textContent = head; il.appendChild(h);
+      for (const it of part) {
+        const li = document.createElement("li");
+        li.className = "row";
+        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-${it.kind}"></span><span class="row-main"><span class="nw d-long"></span><span class="nw d-short"></span> <span class="nw d-time"></span>${isPast(it) ? END : ""}${vTag(it.vendorName)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+        li.querySelector(".d-long").textContent = fmtDay(it.dateKey); li.querySelector(".d-short").textContent = shortDay({ dateKey: it.dateKey, dateOnly: true }); li.querySelector(".d-time").textContent = it.time;
+        li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
+        setV(li, it.vendorName);
+        if (isPast(it)) markPast(li);
+        else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
+        if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
+        il.appendChild(li);
+      }
     }
     if (isAdmin && admin) AdminUI.addItemForm(il, show, dates, admin);
 
@@ -202,7 +232,7 @@ window.DetailView = (() => {
     const picks = () => [...root.querySelectorAll(".pick:checked")].map((c) => pickable.get(c.dataset.id)).filter(Boolean);
     const refresh = () => { const n = picks().length; icsBtn.disabled = !n; icsBtn.textContent = `체크한 ${n}개 캘린더에 추가(.ics)`; };
     root.querySelectorAll(".pick").forEach((c) => (c.onchange = refresh));
-    pickAll.onchange = () => { root.querySelectorAll(".pick").forEach((c) => (c.checked = pickAll.checked)); refresh(); };
+    pickAll.onchange = () => { root.querySelectorAll(".pick:not(:disabled)").forEach((c) => (c.checked = pickAll.checked)); refresh(); };
     icsBtn.onclick = () => ICS.download(picks().sort((a, b) => a.at - b.at), show, { siteUrl: deepLink(show, focusOn ? focusDate : null) });
 
     // 예매처 링크
