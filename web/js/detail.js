@@ -88,7 +88,7 @@ window.DetailView = (() => {
         li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
         li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
         li.querySelector(".kind-tag").textContent = it.label;
-        li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)}${it.dateOnly ? "" : " " + it.time}`;
+        li.querySelector(".row-main").textContent = shortDay(it);
         li.querySelector(".row-sub").textContent = it.vendorName;
         li.querySelector(".gcal").href = gcalUrl(it, show);
         gl.appendChild(li);
@@ -123,7 +123,7 @@ window.DetailView = (() => {
       li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
       li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
       li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kind === "cancel_deadline" && it.vendorName ? `취소 마감 · ${it.vendorName}` : it.kindLabel;
-      li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)} ${it.time}${it.kind === "cancel_deadline" && it.label ? ` · ${it.label}` : ""}`;
+      li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)} ${it.time}`;
       li.querySelector(".gcal").href = gcalUrl(it, show);
       if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
       il.appendChild(li);
