@@ -184,14 +184,18 @@ function cleanTitle(raw) {
   let t = clean(raw);
   const badge = (t.match(/^\[([^\]]+)\]/) || [])[1] || null;
   t = t.replace(/^\[[^\]]+\]\s*/, "").replace(/\s*(티켓\s*오픈\s*안내|티켓\s*오픈|예매\s*안내)\s*$/i, "").trim();
-  if (!t) return { title: badge || clean(raw), badge: badge ? null : badge }; // "[공연명] 티켓오픈"처럼 대괄호 안이 제목인 경우(빈 제목 방지)
-  return { title: t, badge };
+  return { title: t, badge }; // t가 비면("[단독판매] 티켓오픈 안내"처럼 제목에 공연명이 없음) buildRecords가 본문에서 공연명을 찾는다
 }
 
 function buildRecords(n, cancelRule) {
   const warnings = [];
-  const { title, badge } = cleanTitle(n.title);
+  let { title, badge } = cleanTitle(n.title);
   const text = htmlToText(n.content);
+  if (!title) { // 제목에 공연명이 없으면 본문의 "공연명:" 또는 "티켓오픈 안내입니다" 바로 윗줄
+    const fromBody = (text.match(/공연명\s*[:：]\s*(.+)/) || [])[1] || (text.match(/\n[ \t\u200b]*([^\n]*\S)[ \t\u200b]*\n[ \t\u200b]*티켓\s*오픈\s*안내입니다/) || [])[1];
+    title = (fromBody || "").replace(/[\u200b\s]+/g, " ").trim() || badge || clean(n.title); // 본문 공연명은 태그 제거(clean) 없이 — "<Wish>" 같은 꺾쇠 부제 보존
+    if (!fromBody) warnings.push("공연명을 제목·본문에서 못 찾음");
+  }
   const genre = /팬미팅|팬 미팅|FANMEETING|FAN MEETING|FAN PARTY|팬파티|팬 파티|팬콘|FANCON/i.test(title + " " + text.slice(0, 200)) ? "fanmeeting" : "concert";
   const venue = clean(n.placeName) || (text.match(/공연\s*장소\s*[:：]\s*(.+)/) || [])[1]?.trim() || null;
   if (!venue) warnings.push("공연장 없음");
