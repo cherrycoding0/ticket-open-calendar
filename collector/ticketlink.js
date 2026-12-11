@@ -193,8 +193,11 @@ function buildRecords(n, cancelRule) {
   const text = htmlToText(n.content);
   if (!title) { // 제목에 공연명이 없으면 본문의 "공연명:" 또는 "티켓오픈 안내입니다" 바로 윗줄
     const fromBody = (text.match(/공연명\s*[:：]\s*(.+)/) || [])[1] || (text.match(/\n[ \t\u200b]*([^\n]*\S)[ \t\u200b]*\n[ \t\u200b]*티켓\s*오픈\s*안내입니다/) || [])[1];
-    title = (fromBody || "").replace(/[\u200b\s]+/g, " ").trim() || badge || clean(n.title); // 본문 공연명은 태그 제거(clean) 없이 — "<Wish>" 같은 꺾쇠 부제 보존
-    if (!fromBody) warnings.push("공연명을 제목·본문에서 못 찾음");
+    // 보조 규칙: 빈 줄·인사말·"티켓"/"안내" 줄을 뺀 첫 줄
+    const firstLine = fromBody ? null : text.split("\n").map((l) => l.replace(/\u200b/g, "").trim()).find((l) => l && !/안녕하세요|티켓링크|티켓\s*오픈|안내|^[\[\-■●▶]/.test(l));
+    const picked = fromBody || firstLine;
+    title = (picked || "").replace(/[\u200b\s]+/g, " ").trim() || badge || clean(n.title); // 본문 공연명은 태그 제거(clean) 없이 — "<Wish>" 같은 꺾쇠 부제 보존
+    if (!picked) warnings.push("공연명을 제목·본문에서 못 찾음"); else if (!fromBody) warnings.push(`공연명을 본문 첫 줄로 추정: ${title}`);
   }
   const genre = /팬미팅|팬 미팅|FANMEETING|FAN MEETING|FAN PARTY|팬파티|팬 파티|팬콘|FANCON/i.test(title + " " + text.slice(0, 200)) ? "fanmeeting" : "concert";
   const venue = clean(n.placeName) || (text.match(/공연\s*장소\s*[:：]\s*(.+)/) || [])[1]?.trim() || null;
