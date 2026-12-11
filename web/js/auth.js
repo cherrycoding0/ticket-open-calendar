@@ -14,7 +14,8 @@ window.Auth = (() => {
     const { data } = await db.auth.getSession();
     session = data.session;
     await checkAdmin();
-    db.auth.onAuthStateChange(async (_event, s) => { session = s; await checkAdmin(); listeners.forEach((f) => f()); });
+    // 콜백 안에서 다른 Supabase 호출(rpc)을 await하면 auth 잠금과 맞물려 멈춘다(토큰 갱신 때 "불러오는 중…"에서 정지) → setTimeout으로 잠금 밖에서 실행
+    db.auth.onAuthStateChange((_event, s) => { session = s; setTimeout(async () => { await checkAdmin(); listeners.forEach((f) => f()); }, 0); });
   }
   // 비밀번호 로그인. 실패하면 메시지를 돌려준다
   async function signIn(email, password) {
