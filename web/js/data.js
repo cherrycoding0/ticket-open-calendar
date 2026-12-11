@@ -111,6 +111,7 @@ window.Data = (() => {
       it.vendorName = vendors.map((v) => vendorName[v] || v).join(", ");
       it.time = p.dateOnly ? "" : p.hhmm; // 수수료 구간 지점은 날짜만 ("시간 미정" 문구 없음)
       it.line1 = (p.dateOnly ? "" : p.hhmm + " ") + rule.label;
+      it.ruleKey = rule.rule_key; // 구글 캘린더 설명 문구용
       return it;
     });
   }
