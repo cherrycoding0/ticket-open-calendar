@@ -141,6 +141,8 @@ button, input, select { font: inherit; }
 .warn { color: var(--cancel-fg); font-weight: 600; }
 .link { color: #0B4EA2; font-size: 12px; text-decoration: underline; }
 .gcal { margin-left: auto; flex: 0 0 auto; white-space: nowrap; }
+/* 일정·취소표 지점 줄: 본문은 basis 0으로 줄여서 "구글 캘린더에 추가"가 같은 줄 오른쪽에 남는다 */
+#detail-items .row-main, .refund-group .row-main { flex: 1 1 0; }
 .btn.small { font-size: 12px; padding: 4px 8px; text-decoration: none; }
 .small { font-size: 12px; }
 

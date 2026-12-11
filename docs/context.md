@@ -163,3 +163,11 @@
 - collector/requests.js: collect.yml의 첫 단계(node requests.js, continue-on-error). url_requests pending 20건까지 순서대로. NOL: 상품 페이지 1회 → parseProduct → 공지 없이 pseudo notice(bookingOpenTime이 epoch/ISO면 일반예매로) → ticketlink.matchShow(…, "nol")로 합치기 판정 → merge면 show_links만 추가 후 nol.writeRecords(product_url로 찾아 회차·일정 채움). 티켓링크: 상품 페이지 파싱기가 없어 공지 목록 1~3페이지에서 productId를 찾는다(없으면 failed: 이미 오픈된 상품). nol.js·ticketlink.js는 직접 실행일 때만 main을 돌리고 함수를 export한다. dry-run: `node requests.js --dry-run --url URL [--cache ../docs/samples]`(ANON 키로 판정만).
 - .ics(web/js/ics.js, 로그인 불필요): 상세 일정 목록·취소표 지점에 체크박스, "모두", "체크한 N개 캘린더에 추가(.ics)". VTIMEZONE Asia/Seoul, 시각 있는 건 TZID, 날짜만은 VALUE=DATE 종일. 파일명=공연 제목.ics.
 - 미확인: admin 로그인 상태의 편집·합치기·URL 추가는 계정이 없어 실제 클릭 검증 못 함(코드·문법·dry-run만). 다음 단계는 사용자가 보낼 때까지 시작하지 않는다.
+
+## 화면 최적화 (2026-12-11, 배포 완료)
+- 가로 넘침: html { overflow-x: clip } + 원인 제거(임박한 일정 li의 1fr → minmax(0,1fr)와 min-width:0, 카드·칩·칸 min-width:0, 상태 문구 말줄임). 390/768/1280/1920 모두 scrollWidth == clientWidth 확인.
+- 헤더 높이는 app.js trackTopbar()가 --topbar-h로 갱신 → 리스트 날짜 머리글·임박한 일정 sticky 위치. 헤더 배경 불투명(var(--card)) 전체 폭.
+- 모바일(≤767px): 리스트 기본. 캘린더는 점 모드(Calendar.render compact: 종류별 색 점 최대 4개, 넘치면 +N) + 날짜 탭하면 #day-list에 그날 카드(ListView.card 재사용), 기본 선택 오늘(state.selectedDay, 달 이동 시 그 달의 오늘/1일). 헤더 2줄(제목·검색·보기 전환 / 달 이동), 필터 줄만 가로 스크롤 허용, 터치 영역 44px.
+- 상세: 취소표 지점을 회차별 묶음(.refund-group, 오픈 기준 지점은 "예매 오픈 기준"), 내용이 같은 회차는 "1/22, 1/23 회차"로 합침. 취소표 지점은 날짜만(it.time=""로 "시간 미정" 없음, 임박한 일정·캘린더도 동일). 구글 캘린더 링크는 같은 줄 오른쪽(row-main basis 0).
+- PC 캘린더 칩에 공연명이 없던 원인: 티켓링크 공지 "[공연명] 티켓오픈"을 cleanTitle이 모두 깎아 shows.title=''(슈피겐홀, product 67619). 수집기 수정(대괄호 안을 제목으로) + 화면 대체("(제목 없음) 공연장") + 8차 SQL supabase/migrations/20261211000003_empty_title.sql(사용자 실행: 기존 빈 제목을 공지 제목으로 채움).
+- 참고: js/css를 바꾸면 index.html의 ?v= 값을 올린다(현재 20261211f).
