@@ -7,8 +7,9 @@
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
     q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, favOnly: false, // 기본: 찜 PINNED_MIN명 이상만
-    data: null,
+    data: null, selectedDay: todayKey, // 모바일 점 캘린더에서 고른 날짜(기본 오늘)
   };
+  const compact = () => window.matchMedia("(max-width: 767px)").matches;
 
   // ---- 필터 ----
   const PINNED_MIN = 1000; // "찜 N명 이상" 필터 기준
@@ -117,7 +118,8 @@
     document.querySelector(".upcoming").classList.toggle("hidden", view === "detail" || view === "admin");
     document.querySelector(".filters").classList.toggle("hidden", view === "detail" || view === "admin");
     document.querySelector(".month-nav").classList.toggle("hidden", view !== "calendar");
-    if (view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow });
+    $("#day-list").classList.toggle("hidden", view !== "calendar" || !compact());
+    if (view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow, compact: compact(), selectedDay: state.selectedDay, onSelectDay: (k) => { state.selectedDay = k; render(); }, dayListRoot: $("#day-list"), isPast });
     else if (view === "list") ListView.render($("#list"), { items, todayKey, isPast, onOpenShow: openShow });
     else if (view === "admin") {
       if (Auth.isAdmin()) AdminUI.renderPage($("#admin"), adminCtx());
@@ -134,14 +136,26 @@
 
   function moveMonth(delta) {
     const d = new Date(Date.UTC(state.year, state.month - 1 + delta, 1));
-    state.year = d.getUTCFullYear(); state.month = d.getUTCMonth() + 1; render();
+    state.year = d.getUTCFullYear(); state.month = d.getUTCMonth() + 1;
+    // 모바일: 달을 옮기면 그 달의 오늘 또는 1일을 고른다
+    state.selectedDay = state.selectedDay.startsWith(`${state.year}-${String(state.month).padStart(2, "0")}`) ? state.selectedDay : (todayKey.startsWith(`${state.year}-${String(state.month).padStart(2, "0")}`) ? todayKey : `${state.year}-${String(state.month).padStart(2, "0")}-01`);
+    render();
+  }
+  // 고정 헤더 높이를 CSS 변수로(리스트 날짜 머리글·임박한 일정의 sticky 위치)
+  function trackTopbar() {
+    const bar = document.querySelector(".topbar");
+    const set = () => document.documentElement.style.setProperty("--topbar-h", bar.offsetHeight + "px");
+    new ResizeObserver(set).observe(bar); set();
   }
 
   // ---- 시작 ----
   async function main() {
     $("#prev-month").onclick = () => moveMonth(-1);
     $("#next-month").onclick = () => moveMonth(1);
-    $("#today").onclick = () => { state.year = +todayKey.slice(0, 4); state.month = +todayKey.slice(5, 7); render(); };
+    $("#today").onclick = () => { state.year = +todayKey.slice(0, 4); state.month = +todayKey.slice(5, 7); state.selectedDay = todayKey; render(); };
+    trackTopbar();
+    let wasCompact = compact();
+    window.addEventListener("resize", () => { if (compact() !== wasCompact) { wasCompact = compact(); if (state.data) render(); } });
     $("#search").oninput = (e) => { state.q = e.target.value; render(); };
     document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; if (detailId() || isAdminRoute()) location.hash = ""; else render(); }));
     window.addEventListener("hashchange", () => { if (state.data) render(); });

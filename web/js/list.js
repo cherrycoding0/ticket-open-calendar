@@ -52,7 +52,7 @@ window.ListView = (() => {
     const b = document.createElement("button");
     b.className = "card" + (past ? " past" : "");
     b.innerHTML = `<span class="card-time"></span><span class="card-main"><span class="card-title"></span><span class="card-sub"><span class="kind-tag kind-${it.kind}"></span><span class="card-vendor"></span></span></span>`;
-    b.querySelector(".card-time").textContent = it.time;
+    b.querySelector(".card-time").textContent = it.time || "";
     b.querySelector(".card-title").textContent = it.title;
     b.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
     b.querySelector(".card-vendor").textContent = it.vendorName || "";
@@ -60,5 +60,5 @@ window.ListView = (() => {
     return b;
   }
 
-  return { render };
+  return { render, card };
 })();

@@ -102,6 +102,7 @@ window.Data = (() => {
     return [...out.entries()].map(([k, { rule, p, vendors }]) => {
       const it = mk(s, { id: "r:" + s.id + ":" + k, kind: "refund_point", starts_at: p.dateOnly ? kstIso(p.key) : kstIso(p.key, p.hhmm), date_only: p.dateOnly, label: rule.label, vendor_id: vendors[0], show_date_id: p.showDateId || null }, vendorName);
       it.vendorName = vendors.map((v) => vendorName[v] || v).join(", ");
+      it.time = p.dateOnly ? "" : p.hhmm; // 수수료 구간 지점은 날짜만 ("시간 미정" 문구 없음)
       it.line1 = (p.dateOnly ? "" : p.hhmm + " ") + rule.label;
       return it;
     });
@@ -110,7 +111,7 @@ window.Data = (() => {
   function mk(show, x, vendorName) {
     const at = new Date(x.starts_at);
     return {
-      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.is_favorite ? "★ " : "") + show.title, fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
+      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.is_favorite ? "★ " : "") + (show.title || `(제목 없음) ${show.venue || ""}`.trim()), fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
       at, dateKey: dateKey(at), time: x.date_only ? "시간 미정" : timeStr(at), dateOnly: !!x.date_only,
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,

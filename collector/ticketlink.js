@@ -184,6 +184,7 @@ function cleanTitle(raw) {
   let t = clean(raw);
   const badge = (t.match(/^\[([^\]]+)\]/) || [])[1] || null;
   t = t.replace(/^\[[^\]]+\]\s*/, "").replace(/\s*(티켓\s*오픈\s*안내|티켓\s*오픈|예매\s*안내)\s*$/i, "").trim();
+  if (!t) return { title: badge || clean(raw), badge: badge ? null : badge }; // "[공연명] 티켓오픈"처럼 대괄호 안이 제목인 경우(빈 제목 방지)
   return { title: t, badge };
 }
 

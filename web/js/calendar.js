@@ -6,7 +6,9 @@ window.Calendar = (() => {
   const pad = (n) => String(n).padStart(2, "0");
   const key = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 
-  function render(root, { year, month, items, todayKey, onOpenShow }) {
+  const MAX_DOTS = 4;
+  // compact(모바일): 칩 대신 종류별 색 점(최대 4개, 넘으면 +N). 날짜를 누르면 dayListRoot에 그날 일정 목록
+  function render(root, { year, month, items, todayKey, onOpenShow, compact, selectedDay, onSelectDay, dayListRoot, isPast }) {
     const byDay = new Map();
     for (const it of items) { if (!byDay.has(it.dateKey)) byDay.set(it.dateKey, []); byDay.get(it.dateKey).push(it); }
 
@@ -31,6 +33,19 @@ window.Calendar = (() => {
       cell.appendChild(date);
 
       const list = byDay.get(k) || [];
+      if (compact) {
+        cell.classList.toggle("selected", k === selectedDay);
+        cell.setAttribute("role", "button"); cell.tabIndex = 0;
+        const dots = document.createElement("div"); dots.className = "dots";
+        const kinds = [...new Set(list.map((it) => it.kind))];
+        kinds.slice(0, MAX_DOTS).forEach((kind) => { const i = document.createElement("i"); i.className = "dot kind-" + kind; dots.appendChild(i); });
+        if (list.length > MAX_DOTS) { const n = document.createElement("span"); n.className = "dot-more"; n.textContent = `+${list.length - MAX_DOTS}`; dots.appendChild(n); }
+        else if (list.length > kinds.length) { const n = document.createElement("span"); n.className = "dot-more"; n.textContent = `${list.length}`; dots.appendChild(n); }
+        cell.appendChild(dots);
+        cell.onclick = () => onSelectDay && onSelectDay(k);
+        frag.appendChild(cell);
+        continue;
+      }
       const showAll = expanded.has(k);
       list.slice(0, showAll ? list.length : MAX_CHIPS).forEach((it) => cell.appendChild(chip(it, now, onOpenShow)));
       if (!showAll && list.length > MAX_CHIPS) {
@@ -42,6 +57,22 @@ window.Calendar = (() => {
       frag.appendChild(cell);
     }
     root.replaceChildren(frag);
+    if (dayListRoot) {
+      dayListRoot.classList.toggle("hidden", !compact);
+      if (compact) renderDayList(dayListRoot, byDay.get(selectedDay) || [], selectedDay, todayKey, isPast, onOpenShow);
+    }
+  }
+
+  const WD = ["일", "월", "화", "수", "목", "금", "토"];
+  function renderDayList(root, list, dayKey, todayKey, isPast, onOpenShow) {
+    const d = new Date(dayKey + "T00:00:00Z");
+    const days = Math.round((d - new Date(todayKey + "T00:00:00Z")) / 864e5);
+    const h = document.createElement("h3"); h.className = "day-list-head";
+    h.textContent = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${WD[d.getUTCDay()]}) ${days === 0 ? "오늘" : days > 0 ? `D-${days}` : `D+${-days}`}`;
+    const box = document.createElement("div"); box.className = "cards";
+    if (!list.length) { const p = document.createElement("p"); p.className = "muted small"; p.textContent = "이 날 일정 없음"; box.appendChild(p); }
+    for (const it of list) box.appendChild(ListView.card(it, isPast ? isPast(it) : false, onOpenShow));
+    root.replaceChildren(h, box);
   }
 
   function chip(it, now, onOpenShow) {

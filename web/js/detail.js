@@ -64,16 +64,36 @@ window.DetailView = (() => {
     const rl = root.querySelector("#detail-refunds");
     if (!show.is_favorite) rl.innerHTML = `<li class="muted small">관심 공연으로 표시하면 예매처 규칙으로 계산한 지점이 보입니다.</li>`;
     else if (!refunds.length) rl.innerHTML = `<li class="muted small">계산할 규칙이나 오픈 일시가 없습니다.</li>`;
-    for (const it of refunds) {
-      const li = document.createElement("li");
-      li.className = "row" + (isPast(it) ? " past-text" : "");
-      li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
-      li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
-      li.querySelector(".kind-tag").textContent = it.label;
-      li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)}${it.dateOnly ? "" : " " + it.time}`;
-      li.querySelector(".row-sub").textContent = it.vendorName;
-      li.querySelector(".gcal").href = gcalUrl(it, show);
-      rl.appendChild(li);
+    // 회차별로 묶는다(회차 기준 지점은 그 회차 아래, 오픈 기준 지점은 "예매 오픈 기준"). 내용이 같은 회차끼리는 "1/22, 1/23 회차"로 합친다. 날짜만 표시(시간 미정 문구 없음)
+    const datesAll = items.filter((i) => i.kind === "show_date").sort((a, b) => a.at - b.at);
+    const byDateId = new Map(datesAll.map((d) => [d.showDateId, d]));
+    const shortDay = (d) => { const x = new Date(d.dateKey + "T00:00:00Z"); return `${x.getUTCMonth() + 1}/${x.getUTCDate()} (${WD[x.getUTCDay()]})${d.dateOnly ? "" : " " + d.time}`; };
+    const perDate = new Map();
+    for (const it of refunds) { const k = it.showDateId && byDateId.has(it.showDateId) ? it.showDateId : "open"; if (!perDate.has(k)) perDate.set(k, []); perDate.get(k).push(it); }
+    const groups = new Map();
+    for (const k of [...datesAll.map((d) => d.showDateId).filter((k) => perDate.has(k)), ...(perDate.has("open") ? ["open"] : [])]) {
+      const list = perDate.get(k).sort((a, b) => a.at - b.at);
+      const s = k === "open" ? "open" : list.map((i) => `${i.label}|${i.dateKey}|${i.time}|${i.vendorName}`).join(";");
+      const title = k === "open" ? "예매 오픈 기준" : shortDay(byDateId.get(k));
+      if (groups.has(s)) groups.get(s).titles.push(title); else groups.set(s, { titles: [title], items: list });
+    }
+    for (const { titles, items: list } of groups.values()) {
+      const g = document.createElement("li"); g.className = "refund-group";
+      g.innerHTML = `<h4></h4><ul class="plain"></ul>`;
+      g.querySelector("h4").textContent = titles[0] === "예매 오픈 기준" ? titles[0] : `${titles.join(", ")} 회차`;
+      const gl = g.querySelector("ul");
+      for (const it of list) {
+        const li = document.createElement("li");
+        li.className = "row" + (isPast(it) ? " past-text" : "");
+        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+        li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it);
+        li.querySelector(".kind-tag").textContent = it.label;
+        li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)}${it.dateOnly ? "" : " " + it.time}`;
+        li.querySelector(".row-sub").textContent = it.vendorName;
+        li.querySelector(".gcal").href = gcalUrl(it, show);
+        gl.appendChild(li);
+      }
+      rl.appendChild(g);
     }
     root.querySelector(".pinned").textContent = show.pinned_count != null ? `♥ ${show.pinned_count.toLocaleString()}명 찜` : "";
     root.querySelector(".detail-venue").textContent = show.venue || "공연장 미정";
