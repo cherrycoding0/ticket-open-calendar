@@ -102,6 +102,7 @@
   // 상세는 해시 라우팅(#/show/{id})이라 브라우저 뒤로 가기가 동작한다. #/admin은 관리 화면
   function openShow(showId) { location.hash = `#/show/${showId}`; }
   const detailId = () => (location.hash.match(/^#\/show\/([^/?]+)/) || [])[1] || null;
+  const detailDate = () => (location.hash.match(/^#\/show\/[^?]+\?(?:.*&)?date=(\d{4}-\d{2}-\d{2})/) || [])[1] || null; // 회차 딥링크 #/show/<id>?date=YYYY-MM-DD
   const isAdminRoute = () => location.hash.startsWith("#/admin");
   async function reload() { state.data = await Data.load(); if (state.showHidden) state.data = Data.rebuild(state.data, { showHidden: true }); render(); }
   // admin 편집용 컨텍스트(쓰기는 RLS tk_is_admin이 막는다)
@@ -131,7 +132,7 @@
     } else {
       const show = state.data.shows.find((s) => s.id === showId);
       // 상세는 필터와 무관하게 그 공연의 전체 일정을 보여준다
-      DetailView.render($("#detail"), { show, items: state.data.items.filter((i) => i.showId === showId), vendorName: state.data.vendorName, isPast, isAdmin: Auth.isAdmin(), onToggleFavorite: toggleFavorite, admin: Auth.isAdmin() ? adminCtx() : null });
+      DetailView.render($("#detail"), { show, items: state.data.items.filter((i) => i.showId === showId), vendorName: state.data.vendorName, isPast, isAdmin: Auth.isAdmin(), onToggleFavorite: toggleFavorite, admin: Auth.isAdmin() ? adminCtx() : null, focusDate: detailDate() });
       window.scrollTo(0, 0);
     }
     if (view !== "detail" && view !== "admin") renderUpcoming(items);

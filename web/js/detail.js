@@ -24,10 +24,27 @@ window.DetailView = (() => {
 
   const fmtDay = (dateKey) => { const d = new Date(dateKey + "T00:00:00Z"); return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())} (${WD[d.getUTCDay()]})`; };
 
-  function render(root, { show, items, vendorName, isPast, isAdmin, onToggleFavorite, admin }) {
+  // 회차 딥링크 주소(트위터 공유용): SITE_URL + #/show/<id>?date=YYYY-MM-DD
+  const siteBase = () => (window.APP_CONFIG || {}).SITE_URL || location.origin + location.pathname;
+  const deepLink = (show, dateKey) => `${siteBase()}#/show/${show.id}${dateKey ? `?date=${dateKey}` : ""}`;
+  async function copyText(text, btn) {
+    try { await navigator.clipboard.writeText(text); } catch { window.prompt("아래 주소를 복사하세요", text); return; }
+    const old = btn.textContent; btn.textContent = "복사됨 ✓"; setTimeout(() => (btn.textContent = old), 1500);
+  }
+
+  function render(root, { show, items, vendorName, isPast, isAdmin, onToggleFavorite, admin, focusDate }) {
     if (!show) { root.innerHTML = `<p class="muted">공연을 찾을 수 없습니다.</p>`; return; }
-    const refunds = items.filter((i) => i.kind === "refund_point");
+    let refunds = items.filter((i) => i.kind === "refund_point");
     items = items.filter((i) => i.kind !== "refund_point");
+    // 회차 딥링크(?date=): 그 날 회차·그 회차의 취소 마감·취소표 지점만. 회차와 무관한 것(예매 오픈 일정, 오픈 기준 지점)은 그대로 둔다
+    const allDates = items.filter((i) => i.kind === "show_date").sort((a, b) => a.at - b.at);
+    const focusDates = focusDate ? allDates.filter((d) => d.dateKey === focusDate) : [];
+    const focusIds = new Set(focusDates.map((d) => d.showDateId));
+    const focusOn = focusIds.size > 0;
+    if (focusOn) {
+      items = items.filter((i) => !i.showDateId || focusIds.has(i.showDateId));
+      refunds = refunds.filter((i) => !i.showDateId || focusIds.has(i.showDateId) || !allDates.some((d) => d.showDateId === i.showDateId));
+    }
     const genre = show.genre === "fanmeeting" ? "팬미팅" : "콘서트";
     const links = show.show_links || [];
     // 회차별 취소 마감: 예매처마다 따로 (같은 회차에 NOL·티켓링크 둘 다 있을 수 있음)
@@ -44,6 +61,7 @@ window.DetailView = (() => {
         <h2 class="detail-title"></h2>
         <p class="detail-venue muted"></p>
       </header>
+      <div class="focus-bar hidden" id="focus-bar"><strong class="focus-title"></strong> <a class="link" id="focus-all">전체 회차 보기</a> <button class="btn small" id="focus-ics" type="button">이 회차 일정 한 번에 받기(.ics)</button> <button class="btn small" id="focus-copy" type="button">이 회차 링크 복사</button></div>
       <section class="detail-sec"><h3>회차</h3><ul class="plain" id="detail-dates"></ul></section>
       <section class="detail-sec"><h3>일정</h3><div class="ics-bar"><label class="small"><input type="checkbox" id="pick-all" /> 모두</label><button class="btn small" id="ics-btn" type="button" disabled>체크한 0개 캘린더에 추가(.ics)</button></div><ul class="plain" id="detail-items"></ul></section>
       <section class="detail-sec" id="detail-refunds-sec"><h3>취소표 지점 <span class="muted small">(관심 공연만, 예매처 규칙으로 계산)</span></h3><ul class="plain" id="detail-refunds"></ul></section>
@@ -97,6 +115,19 @@ window.DetailView = (() => {
       rl.appendChild(g);
     }
     root.querySelector(".pinned").textContent = show.pinned_count != null ? `♥ ${show.pinned_count.toLocaleString()}명 찜` : "";
+    // 회차 딥링크 머리: "1/22 (금) 19:00 회차 · NOL 티켓 기준", 전체 회차 보기, 이 회차 .ics(취소표 지점 + 취소 마감 + 공연일), 링크 복사
+    const vendorsOf = [...new Set(links.map((l) => vendorName[l.vendor_id] || l.vendor_id))].join("·");
+    if (focusDate && !focusOn) root.querySelector(".detail-head").insertAdjacentHTML("beforeend", `<p class="warn small">${focusDate} 회차가 없어 전체 회차를 보여줍니다.</p>`);
+    if (focusOn) {
+      const bar = root.querySelector("#focus-bar"); bar.classList.remove("hidden");
+      const times = focusDates.filter((d) => !d.dateOnly).map((d) => d.time).join(", ");
+      bar.querySelector(".focus-title").textContent = `${shortDay({ dateKey: focusDate, dateOnly: true })}${times ? " " + times : ""} 회차${vendorsOf ? ` · ${vendorsOf} 기준` : ""}`;
+      bar.querySelector("#focus-all").href = `#/show/${show.id}`;
+      const focusItems = [...refunds, ...items.filter((i) => i.kind === "show_date" || i.kind === "cancel_deadline")].sort((a, b) => a.at - b.at);
+      bar.querySelector("#focus-ics").disabled = !focusItems.length;
+      bar.querySelector("#focus-ics").onclick = () => ICS.download(focusItems, show, { siteUrl: deepLink(show, focusDate) });
+      bar.querySelector("#focus-copy").onclick = (e) => copyText(deepLink(show, focusDate), e.currentTarget);
+    }
     root.querySelector(".detail-venue").textContent = show.venue || "공연장 미정";
     root.querySelector("#detail-back").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));
 
@@ -107,8 +138,9 @@ window.DetailView = (() => {
       const li = document.createElement("li");
       li.className = "row" + (isPast(d) ? " past-text" : "");
       const c = cancelByDate.get(d.showDateId);
-      li.innerHTML = `<span class="row-main"></span><span class="row-sub"></span>`;
+      li.innerHTML = `<span class="row-main"></span><span class="row-sub"></span><button class="btn small copy-link" type="button" title="이 회차 딥링크 복사">이 회차 링크 복사</button>`;
       li.querySelector(".row-main").textContent = `${fmtDay(d.dateKey)} ${d.time}`;
+      li.querySelector(".copy-link").onclick = (e) => copyText(deepLink(show, d.dateKey), e.currentTarget);
       const sub = li.querySelector(".row-sub");
       if (c) sub.textContent = c.map((x) => `취소 마감 ${fmtDay(x.dateKey)} ${x.time} · ${x.vendorName || ""}`.trim()).join("  /  ");
       else { sub.innerHTML = `<span class="warn">취소 마감 확인 필요</span> `; if (firstLink) sub.insertAdjacentHTML("beforeend", `<a class="link" target="_blank" rel="noopener"></a>`), (sub.querySelector("a").href = firstLink, sub.querySelector("a").textContent = "예매 페이지에서 확인"); }
@@ -138,7 +170,7 @@ window.DetailView = (() => {
     const refresh = () => { const n = picks().length; icsBtn.disabled = !n; icsBtn.textContent = `체크한 ${n}개 캘린더에 추가(.ics)`; };
     root.querySelectorAll(".pick").forEach((c) => (c.onchange = refresh));
     pickAll.onchange = () => { root.querySelectorAll(".pick").forEach((c) => (c.checked = pickAll.checked)); refresh(); };
-    icsBtn.onclick = () => ICS.download(picks().sort((a, b) => a.at - b.at), show);
+    icsBtn.onclick = () => ICS.download(picks().sort((a, b) => a.at - b.at), show, { siteUrl: deepLink(show, focusOn ? focusDate : null) });
 
     // 예매처 링크
     const ll = root.querySelector("#detail-links");

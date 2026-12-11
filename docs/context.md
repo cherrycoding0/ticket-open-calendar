@@ -188,3 +188,7 @@
 - 13차 SQL supabase/migrations/20261211000008_vendor_last_collected.sql(사용자 실행 필요): vendors.last_collected_at. melon.js가 실행 끝에 갱신, 사이트 상단 "멜론 수집 M/D HH:MM" / 3일 초과·없음이면 "멜론 수집 지연"(.melon-status.late). Data.load는 컬럼 없으면 vendors를 다시 조회(폴백). 버전 쿼리 20261211k.
 - 안내 문서 docs/melon-local.md, 스케줄러용 scripts/melon-collect.cmd(git pull 후 실행, 로그 %LOCALAPPDATA%\ticket-open-melon.log). 표본 docs/samples/melon-product-214508.html(새 요청 1회).
 - 2026-12-11 "불러오는 중…" 정지 수정: auth.js onAuthStateChange 콜백에서 checkAdmin(rpc)을 await하면 supabase-js auth 잠금과 맞물려(특히 로그인 상태에서 토큰 갱신 시) 이후 쿼리가 영원히 대기 → setTimeout(0)으로 콜백 밖에서 실행. 버전 쿼리 20261211l.
+
+## 회차 딥링크·회차별 .ics (2026-12-11)
+- `#/show/<id>?date=YYYY-MM-DD`(app.js detailDate → DetailView focusDate): 그 날 회차·그 회차 취소 마감·취소표 지점만 보이고(예매 오픈 일정·오픈 기준 지점은 유지), 머리띠(.focus-bar)에 "M/D (요일) HH:MM 회차 · 예매처 기준" + "전체 회차 보기" + "이 회차 일정 한 번에 받기(.ics)"(지점+취소 마감+공연일) + "이 회차 링크 복사". 각 회차 행에 "이 회차 링크 복사"(로그인 불필요, SITE_URL 기준 주소, clipboard 실패 시 prompt). 없는 날짜면 경고 후 전체 표시.
+- ICS.build(items, show, {siteUrl}): DESCRIPTION에 "예매처: …", 상품 링크, "사이트 상세: 딥링크". 버전 쿼리 20261211m.
