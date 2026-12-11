@@ -31,15 +31,17 @@ window.Data = (() => {
         "show_dates(id,starts_at,date_only,label)," +
         "schedules(id,kind,starts_at,date_only,label,source,vendor_id,show_date_id)," +
         "show_links(vendor_id,product_url,notice_url)").is("merged_into_id", null),
-      db.from("vendors").select("id,name,active"),
+      db.from("vendors").select("id,name,active,last_collected_at"),
       db.from("refund_rules").select("vendor_id,show_id,rule_key,enabled,base,offset_days,time_of_day,date_only,label,sort_order").eq("enabled", true),
     ]);
-    if (e1) throw e1; if (e2) throw e2; if (e3) throw e3;
+    if (e1) throw e1; if (e3) throw e3;
+    let vendorsRows = vendors;
+    if (e2) { const r = await db.from("vendors").select("id,name,active"); if (r.error) throw r.error; vendorsRows = r.data; } // 13차 SQL 전(last_collected_at 없음)
     // 숨긴 공연(shows.hidden, 11차 SQL). 컬럼이 아직 없으면 조회가 실패하므로 숨김 없음으로 본다
     const { data: hid } = await db.from("shows").select("id").eq("hidden", true);
     const hiddenIds = new Set((hid || []).map((h) => h.id));
     for (const s of shows) s.hidden = hiddenIds.has(s.id);
-    return build({ shows, vendors, rules: rules || [], showHidden: false });
+    return build({ shows, vendors: vendorsRows, rules: rules || [], showHidden: false });
   }
 
   // 원본 → 화면용 데이터. 관심 토글 뒤에는 rebuild(data)로 다시 만든다

@@ -102,11 +102,13 @@ window.AdminUI = (() => {
   // ---------- 관리 화면 ----------
   const NOL_RE = /^https?:\/\/(?:www\.)?nol\.yanolja\.com\/ticket\/products\/(\d+)/i;
   const TL_RE = /^https?:\/\/(?:www\.)?ticketlink\.co\.kr\/product\/(\d+)/i;
+  const MELON_RE = /^https?:\/\/ticket\.melon\.com\/performance\/index\.htm\?(?:.*&)?prodId=(\d+)/i;
   function classify(url) {
     let m;
     if ((m = url.match(NOL_RE))) return { vendor_id: "nol", url: `https://nol.yanolja.com/ticket/products/${m[1]}`, status: "pending" };
     if ((m = url.match(TL_RE))) return { vendor_id: "ticketlink", url: `https://www.ticketlink.co.kr/product/${m[1]}`, status: "pending" };
-    return { vendor_id: null, url, status: "unsupported", result: "지원 안 함: NOL(nol.yanolja.com/ticket/products/…)과 티켓링크(ticketlink.co.kr/product/…) 상품 URL만 처리합니다" };
+    if ((m = url.match(MELON_RE))) return { vendor_id: "melon", url: `https://ticket.melon.com/performance/index.htm?prodId=${m[1]}`, status: "pending" }; // 개인 PC의 melon.js 실행 때 처리
+    return { vendor_id: null, url, status: "unsupported", result: "지원 안 함: NOL(nol.yanolja.com/ticket/products/…), 티켓링크(ticketlink.co.kr/product/…), 멜론(ticket.melon.com/performance/index.htm?prodId=…) 상품 URL만 처리합니다" };
   }
 
   // 합치기: 기존 행을 지우지 않고 source → target에 merged_into_id로 연결, 링크·일정·공지를 옮기고 시간 미정 회차는 채운다(변진섭 천안 방식)

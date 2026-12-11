@@ -88,7 +88,7 @@ async function main() {
     log(JSON.stringify(await processOne(d, ONE_URL, existing, decided)));
     return;
   }
-  const pending = await d.select("url_requests", "select=id,url,vendor_id&status=eq.pending&order=created_at.asc&limit=20");
+  const pending = await d.select("url_requests", "select=id,url,vendor_id&status=eq.pending&vendor_id=neq.melon&order=created_at.asc&limit=20"); // 멜론 요청은 개인 PC의 melon.js가 처리
   log(`대기 URL ${pending.length}건`);
   let fails = 0;
   for (const r of pending) {

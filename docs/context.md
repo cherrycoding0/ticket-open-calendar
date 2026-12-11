@@ -182,3 +182,8 @@
 ## 멜론 실행 위치 시험 (2026-12-11)
 - GitHub 러너(해외 IP)에서 멜론 목록 API가 HTTP 423 → collect.yml 멜론 단계 `if: false`로 꺼 둠(실패 보고 조건에서도 제외).
 - Edge Function 시험 supabase/functions/melon-probe/index.ts: 멜론 목록 1회 POST → {melon_status, region(SB_REGION)}. 지역은 배포 설정이 아니라 호출마다 `x-region: ap-northeast-2` 헤더(또는 SDK region 옵션, forceFunctionRegion 쿼리)로 지정; 응답 헤더 x-sb-edge-region으로 확인. 배포: `npx supabase login` → `npx supabase functions deploy melon-probe --project-ref kkcusxudjipsfdxyejcq --no-verify-jwt`. 결과(2026-12-11): x-sb-edge-region ap-northeast-2(서울)에서도 melon_status 423 → 해외 IP가 아니라 데이터센터/클라우드 IP 차단. 시험 함수 코드 삭제(원격 함수는 사용자가 `npx supabase functions delete melon-probe --project-ref kkcusxudjipsfdxyejcq`), collect.yml 멜론 단계 제거. melon.js는 남겨 둠(로컬 PC 등 주거용 IP에서만 동작). 멜론 보류.
+
+## 멜론 개인 PC 실행 (2026-12-11)
+- 멜론은 개인 PC(가정용 IP)에서만: collector `npm run collect:melon`(melon.js). 루트 .env(SUPABASE_URL, SUPABASE_SERVICE_KEY) 자동 로드, collect_runs 기록, 마지막 ok 실행 후 6시간 가드(--force 무시), 대기 중 멜론 url_requests를 상품 페이지 1회(parseProduct: og:title/.place/#periodInfo/.box_concert_time)로 처리(오픈 일정 없음 → needs_review). requests.js(Actions)는 vendor_id=neq.melon만. admin classify에 멜론 상품 URL(prodId) 추가.
+- 13차 SQL supabase/migrations/20261211000008_vendor_last_collected.sql(사용자 실행 필요): vendors.last_collected_at. melon.js가 실행 끝에 갱신, 사이트 상단 "멜론 수집 M/D HH:MM" / 3일 초과·없음이면 "멜론 수집 지연"(.melon-status.late). Data.load는 컬럼 없으면 vendors를 다시 조회(폴백). 버전 쿼리 20261211k.
+- 안내 문서 docs/melon-local.md, 스케줄러용 scripts/melon-collect.cmd(git pull 후 실행, 로그 %LOCALAPPDATA%\ticket-open-melon.log). 표본 docs/samples/melon-product-214508.html(새 요청 1회).

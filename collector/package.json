@@ -7,6 +7,8 @@
     "nol": "node nol.js",
     "nol:dry": "node nol.js --dry-run --limit 2",
     "ticketlink": "node ticketlink.js",
+    "collect:melon": "node melon.js",
+    "collect:melon:dry": "node melon.js --dry-run --cache ../docs/samples",
     "requests": "node requests.js",
     "requests:dry": "node requests.js --dry-run",
     "ticketlink:dry": "node ticketlink.js --dry-run"

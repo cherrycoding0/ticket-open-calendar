@@ -1,5 +1,7 @@
 // 멜론티켓 티켓오픈소식 수집기 — ticketlink.js 구조를 그대로 따른다 (목록 → 새 공지 상세 1회 → 레코드 → 합치기 판정 → DB)
-// 사용: node melon.js [--dry-run] [--limit N] [--cache DIR] [--ids 13476,13475]
+// 사용: node melon.js [--dry-run] [--limit N] [--cache DIR] [--ids 13476,13475] [--force]
+//   개인 PC(가정용 IP)에서 실행한다(GitHub 러너·클라우드 IP는 멜론이 HTTP 423으로 막음). 키는 프로젝트 루트 .env(SUPABASE_URL, SUPABASE_SERVICE_KEY).
+//   마지막 성공 실행(collect_runs vendor melon, status ok) 후 6시간이 안 지났으면 바로 종료(--force로 무시). 대기 중인 멜론 URL 요청(url_requests)도 같이 처리.
 //   목록: POST /csoon/ajax/listTicketOpen.htm (schGcode GENRE_CON_ALL, GENRE_FAN_ALL 각 1페이지, ticket.melon.com만, 2초 간격)
 //   공지 상세: /csoon/detail.htm?csoonId=N 1회. 상품 페이지는 열지 않는다. 상품 URL은 bannerLanding('TD','prodId') → /performance/index.htm?prodId=
 //   캐시 파일: melon-list-{schGcode}-p1.html, melon-notice-{csoonId}.html
@@ -8,7 +10,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as tl from "./ticketlink.js";
 
+// 프로젝트 루트 .env → 이미 있는 환경변수는 덮어쓰지 않는다
+for (const envPath of [path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".env"), path.resolve(".env")]) {
+  if (!fs.existsSync(envPath)) continue;
+  for (const line of fs.readFileSync(envPath, "utf8").split("\n")) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/); if (!m || line.trim().startsWith("#")) continue;
+    if (!process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+}
+
 const VENDOR = "melon";
+const MIN_GAP_H = 6;
 const BASE = "https://ticket.melon.com";
 const LIST_URL = BASE + "/csoon/index.htm";
 const LIST_API = BASE + "/csoon/ajax/listTicketOpen.htm";
@@ -26,6 +38,8 @@ const DRY = flag("--dry-run");
 const LIMIT = Number(opt("--limit", DRY ? 3 : 25)); // 한 번 실행에 최대 25건(공지 상세 요청 상한), 나머지는 다음 실행
 const CACHE = opt("--cache", null);
 const ONLY = opt("--ids", "").split(",").map((s) => s.trim()).filter(Boolean);
+const FORCE = flag("--force");
+const PRODUCT_RE = /^https?:\/\/ticket\.melon\.com\/performance\/index\.htm\?(?:.*&)?prodId=(\d+)/i;
 const log = (...a) => console.error("[melon]", ...a);
 const H = { "user-agent": tl.UA, "accept-language": "ko-KR,ko;q=0.9", referer: LIST_URL };
 
@@ -48,6 +62,18 @@ async function fetchText(url, cacheName, init) {
 }
 const fetchList = (g) => fetchText(LIST_API, `melon-list-${g}-p1.html`, { method: "POST", headers: { ...H, "content-type": "application/x-www-form-urlencoded; charset=UTF-8", "x-requested-with": "XMLHttpRequest" }, body: new URLSearchParams({ schGcode: g, pageIndex: "1", orderType: "0", schText: "" }) });
 const fetchNotice = (id) => fetchText(NOTICE_URL(id), `melon-notice-${id}.html`);
+const fetchProduct = (id) => fetchText(PRODUCT_URL(id), `melon-product-${id}.html`);
+
+// 상품 페이지(URL 직접 추가용, 1회) → buildRecords가 받는 (n, det) 모양. 오픈 일정은 상품 페이지에 없어 비운다.
+function parseProduct(html, prodId) {
+  const title = dec((html.match(/property="og:title"\s+content="([^"]*)"/) || html.match(/<p class="tit">\s*([^<]{2,120}?)\s*</) || [])[1]);
+  const venue = dec((html.match(/<span class="place">([\s\S]*?)<\/span>/) || [])[1]).trim() || null;
+  const period = dec((html.match(/id="periodInfo"[^>]*>([\s\S]*?)<\/dd>/) || [])[1]).trim(); // "2026.12.24 - 2026.12.26"
+  const time = dec((html.match(/class="box_concert_time">([\s\S]*?)<\/div>/) || [])[1]).replace(/공연시간/, "").trim() || null; // "2026년 12월 24일(목) 오후 3시"
+  const genreTxt = dec((html.match(/<dt class="tit_info">장르<\/dt>\s*<dd class="txt_info">([^<]*)</) || [])[1]);
+  const n = { csoonId: `prod-${prodId}`, genre: /팬/.test(genreTxt) ? "GENRE_FAN_ALL" : "GENRE_CON_ALL", title, open_text: "", reg_date: null, notice_url: PRODUCT_URL(prodId) };
+  return { n, det: { prodId, schedules: [], when: period || null, time, venue } };
+}
 
 // ---------- 파싱 ----------
 const dec = (s) => tl.htmlToText(s || "");
@@ -93,7 +119,8 @@ function buildRecords(n, det) {
   if (!venue) warnings.push("공연장 없음");
   const show = { title, venue, genre };
   if (!det?.prodId) warnings.push("상품 id 없음 → 상품 URL 대신 공지 URL");
-  const link = { vendor_id: VENDOR, vendor_product_id: det?.prodId || null, product_url: det?.prodId ? PRODUCT_URL(det.prodId) : NOTICE_URL(n.csoonId), notice_url: NOTICE_URL(n.csoonId) };
+  const noticeUrl = n.notice_url || NOTICE_URL(n.csoonId);
+  const link = { vendor_id: VENDOR, vendor_product_id: det?.prodId || null, product_url: det?.prodId ? PRODUCT_URL(det.prodId) : noticeUrl, notice_url: noticeUrl };
 
   // 티켓오픈일정: 종류 "티켓오픈"/"일반예매" → general, 그 외(팬클럽 선예매 등) → presale(label=종류)
   const schedules = [];
@@ -124,7 +151,7 @@ function buildRecords(n, det) {
   warnings.push("취소 마감 미확인(멜론 규정 없음)"); // 예매처별 취소 마감은 비운다
 
   const notice = {
-    vendor_id: VENDOR, vendor_notice_id: String(n.csoonId), title: tl.clean(n.title), notice_url: NOTICE_URL(n.csoonId),
+    vendor_id: VENDOR, vendor_notice_id: String(n.csoonId), title: tl.clean(n.title), notice_url: noticeUrl,
     badge, posted_at: n.reg_date, open_at: general?.starts_at || null,
     parse_status: warnings.length > 1 || !showDates.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null, // 취소 마감 미확인만 있으면 ok 처리
     raw: { list: n, prodId: det?.prodId || null, schedules: det?.schedules || [], when: det?.when || null, time: det?.time || null, venue: det?.venue || null },
@@ -140,6 +167,10 @@ async function main() {
   const d = DRY ? tl.db(true) : tl.db(false);
   if (!DRY && !d) throw new Error("SUPABASE_URL / SUPABASE_SERVICE_KEY 환경변수 필요");
   let runId = null;
+  if (!DRY && !FORCE) { // 6시간 가드
+    const [last] = await d.select("collect_runs", `select=finished_at&vendor_id=eq.${VENDOR}&status=eq.ok&order=finished_at.desc&limit=1`);
+    if (last?.finished_at && Date.now() - new Date(last.finished_at).getTime() < MIN_GAP_H * 3600e3) { log(`마지막 수집 ${last.finished_at} 후 ${MIN_GAP_H}시간 안 지남 → 종료`); return; }
+  }
   if (!DRY) { const [r] = await d.insert("collect_runs", { vendor_id: VENDOR }); runId = r.id; }
   try {
     const all = [];
@@ -177,12 +208,46 @@ async function main() {
       results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, timeMatch: match.timeMatch, titleSim: match.sim } });
     }
     if (DRY) console.log(JSON.stringify(results.map(({ notice, warnings, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
-    if (!DRY) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });
+    if (!DRY) await processUrlRequests(d, existing);
+    if (!DRY) {
+      await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });
+      await d.update("vendors", `id=eq.${VENDOR}`, { last_collected_at: new Date().toISOString() }).catch((e) => log("vendors.last_collected_at 갱신 실패(13차 SQL 필요?):", e.message));
+    }
     log(`완료: 신규 ${results.length}건, needs_review ${results.filter((r) => r.notice.parse_status !== "ok").length}건, 합치기 ${results.filter((r) => r.match.verdict === "merge").length}건, 후보 ${results.filter((r) => r.match.verdict === "candidate").length}건`);
   } catch (e) {
     if (!DRY && runId) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "error", error: String(e.message).slice(0, 1000) }).catch(() => {});
     throw e;
   }
 }
+// 대기 중인 멜론 URL 직접 추가 요청: 상품 페이지 1회 → 공연·회차(오픈 일정 없음) → 합치기 판정 → 저장
+async function processUrlRequests(d, existing) {
+  const pending = await d.select("url_requests", `select=id,url&status=eq.pending&vendor_id=eq.${VENDOR}&order=created_at.asc&limit=10`);
+  if (!pending.length) return;
+  log(`멜론 URL 요청 ${pending.length}건`);
+  for (const r of pending) {
+    let out;
+    try {
+      const prodId = (r.url.match(PRODUCT_RE) || [])[1];
+      if (!prodId) out = { status: "unsupported", result: "멜론 상품 URL(ticket.melon.com/performance/index.htm?prodId=…)만 처리합니다" };
+      else {
+        const known = await d.select("show_links", `select=show_id&vendor_id=eq.${VENDOR}&product_url=eq.${encodeURIComponent(PRODUCT_URL(prodId))}`);
+        if (known[0]) out = { status: "done", show_id: known[0].show_id, result: "이미 있는 공연(링크 있음)" };
+        else {
+          const { n, det } = parseProduct(await fetchProduct(prodId), prodId);
+          const rec = buildRecords(n, det);
+          if (!rec.show.title) throw new Error("상품 페이지에서 제목을 못 찾음");
+          const match = tl.matchShow(rec, existing, VENDOR);
+          if (match.verdict === "candidate") { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, `합치기 후보: ${match.show.title} (${match.show.id})`].filter(Boolean).join("; "); }
+          const w = await tl.writeRecords(d, rec, match, VENDOR);
+          out = { status: "done", show_id: (w.match(/show ([0-9a-f-]{36})/) || [])[1] || null, result: `멜론 ${rec.show.title} → ${w}` };
+          existing.splice(0, existing.length, ...(await tl.loadExistingShows(d)));
+        }
+      }
+    } catch (e) { out = { status: "failed", result: `처리 실패: ${String(e.message).slice(0, 300)}` }; }
+    await d.update("url_requests", `id=eq.${r.id}`, { status: out.status, result: out.result, show_id: out.show_id || null, processed_at: new Date().toISOString() });
+    log(`[${out.status}] ${r.url} — ${out.result}`);
+  }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
-export { parseList, parseNotice, buildRecords, PRODUCT_URL, NOTICE_URL, VENDOR as MELON_VENDOR };
+export { parseList, parseNotice, parseProduct, buildRecords, PRODUCT_URL, NOTICE_URL, PRODUCT_RE, VENDOR as MELON_VENDOR };

@@ -170,6 +170,15 @@
       state.data = await Data.load();
       const last = state.data.shows.map((s) => s.last_collected_at).filter(Boolean).sort().pop();
       $("#status").textContent = `공연 ${state.data.shows.length}개 · 일정 ${state.data.items.length}건` + (last ? ` · 마지막 수집 ${new Date(last).toLocaleString("ko-KR", { timeZone: Data.TZ })}` : "");
+      // 멜론은 개인 PC에서 수집 → 마지막 수집 시각(vendors.last_collected_at), 3일 넘게 없으면 지연 표시
+      const melon = (state.data.raw.vendors || []).find((v) => v.id === "melon");
+      if (melon?.active) {
+        const at = melon.last_collected_at ? new Date(melon.last_collected_at) : null;
+        const late = !at || Date.now() - at.getTime() > 3 * 864e5;
+        const el = document.createElement("span"); el.className = "melon-status" + (late ? " late" : "");
+        el.textContent = late ? ` · 멜론 수집 지연${at ? ` (마지막 ${at.toLocaleString("ko-KR", { timeZone: Data.TZ, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })})` : ""}` : ` · 멜론 수집 ${at.toLocaleString("ko-KR", { timeZone: Data.TZ, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+        $("#status").appendChild(el);
+      }
       renderKindFilters();
       render();
     } catch (e) {
