@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta http-equiv="Content-Type" content="text/html;charset=utf-8"/>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+	<title>멜론 티켓</title>
+
+    <!-- 파비콘 -->
+    <link rel="shortcut icon" type="image/x-icon" href="https://cdnticket.melon.co.kr/resource/image/web/common/pc_32.ico" />
+
+    <!-- IOS용 -->
+    <link rel="apple-touch-icon-precomposed" href="https://cdnticket.melon.co.kr/resource/image/web/common/ios_120.png" />
+	<link rel="apple-touch-icon-precomposed" sizes="180x180" href="https://cdnticket.melon.co.kr/resource/image/web/common/ios_180.png" />
+
+    <meta name="viewport" content="width=1126"/><!-- 모바일 접속시 컨텐츠 넓이 -->
+    <meta name="keywords" content="티켓, 콘서트, 테마/지역, 랭킹, 티켓오픈소식, 이벤트, FouU, 마이티켓" />
+    <meta name="description" content="No.1 음악플랫폼 멜론에서 제공하는 공연 예매사이트. 콘서트, 팬미팅, 페스티벌, 추천공연 제공" />
+    <meta name="naver-site-verification" content="8912542fdfc7aaf11e289d8bed9e86892deef890"/>
+
+    <meta property="og:title" 				content="2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내"/>
+    <meta property="og:image" 			content="https://cdnticket.melon.co.kr/resource/image/upload/ticketopen/2026/12/202612091854219a7f8192-7312-4452-90d3-1d4870cc4b5d.png"/>
+    <meta property="og:url"       			content="https://ticket.melon.com/csoon/detail.htm?csoonId=13476" />
+<meta property="og:type"     		content="website" />
+    <meta property="og:description" 	content="듣다·보다·만나다, 멜론티켓"/>
+    <meta property="og:site_name" content="멜론티켓" />
+
+	<script src="/resource/script/web/common/jquery-3.6.0.min.js"></script>
+	<script src="/resource/script/web/common/jquery-migrate-3.3.2.min.js"></script>
+    <script src="/resource/script/web/common/jquery.inputmask.bundle.js"></script>
+    <script src="/resource/script/web/common/ui_script.js?t=20250730"></script>
+    <script src="/resource/script/web/common/melonweb_member_external.js?t=202509251339"></script>
+    <script src="/resource/script/web/common/underscore.js"></script>
+    <script src="/resource/script/web/common/handlebars-v4.0.12.js"></script>
+
+    
+    <script type="text/javascript" src="https://cdnimg.melon.co.kr/static/web/resource/script/w1/zz/j/1o6z3dft8cp.js"></script>
+    <link rel="stylesheet" type="text/css" href="//cdnticket.melon.co.kr/resource/style/web/common/common-4f088fa983.css" />
+    <link rel="stylesheet" type="text/css" href="//cdnticket.melon.co.kr/resource/style/web/common/ticketopen-26bcee961e.css" /><script src="/resource/script/phase/deployPhaseUtils.js"></script>
+<script>var __mtAmdDefine = window.define; window.define = undefined;</script>
+<script src="/resource/script/web/common/purify.min.js"></script>
+<script>window.define = __mtAmdDefine; __mtAmdDefine = undefined;</script>
+<!-- 네이버 광고 로그분석 -->
+<!-- 공통 적용 스크립트 , 모든 페이지에 노출되도록 설치. 단 전환페이지 설정값보다 항상 하단에 위치해야함 -->
+<script type="text/javascript" src="//wcs.naver.net/wcslog.js"> </script>
+<script type="text/javascript">
+    // console.log("##########################################");
+    // console.log("##########################################");
+    // console.log("네이버 광고 로그 분석 공통 스크립트 실행");
+    // console.log("script_common.jsp");
+    // console.log("##########################################");
+    // console.log("##########################################");
+    if (!wcs_add) var wcs_add={};
+    wcs_add["wa"] = "s_585b06516861";
+    if (!_nasa) var _nasa={};
+    if(window.wcs){
+        wcs.inflow("melon.com");
+        wcs_do(_nasa);
+    }
+</script>
+<!-- END 네이버 광고 로그분석 -->
+<!-- New Tiara SDK -->
+<script type="text/javascript" src="//t1.kakaocdn.net/tiara/js/v1/tiara.min.js"></script>
+<script type="text/javascript" src="/resource/script/web/common/tiaraTracker.js?ts=202607060700"></script>
+<!-- END New Tiara SDK -->
+<script type="text/javascript">
+
+        var NO_IMAGE_URL = 'https://cdnticket.melon.co.kr/resource/image/web/thumb/Noimage_%%W%%x%%H%%.png';
+        var NO_IMAGE_URL_ROUND = 'https://cdnticket.melon.co.kr/resource/image/web/thumb/Noimage_round_%%W%%.png';
+
+        //이미지 로딩 실패시 처리
+        function noImage(o, width, height)
+        {
+            var _NO_IMAGE_URL =  NO_IMAGE_URL.replace(/%%W%%/g, width).replace(/%%H%%/g, height);
+
+            o.src = _NO_IMAGE_URL;
+            o.width = width;
+            o.height = height;
+            o.onerror = null;
+        }
+
+
+        function noArtistImage(o, width, height)
+        {
+        	var _NO_IMAGE_URL_ROUND = NO_IMAGE_URL_ROUND.replace(/%%W%%/g, width);
+
+        	o.src = _NO_IMAGE_URL_ROUND;
+           // o.width = width;
+           // o.height = height;
+        	o.onerror = null;
+        }
+    </script>
+    <!-- 구매전환스크립트2-->
+<!-- Kakao Pixel Code -->
+    <script type="text/javascript" charset="UTF-8" src="//t1.daumcdn.net/adfit/static/kp.js"></script>
+    <script type="text/javascript">
+        kakaoPixel("1432956840521218273").pageView("WEB-공통");
+    </script>
+<!-- End Kakao Pixel Code -->
+</head>
+<body>
+<div id="wrap" class="index">  <!-- 이벤트일 경우 event_gnb 추가 -->
+    <div id="skip_nav">
+        <ul>
+            <li><a href="#gnb_menu">메뉴</a></li>
+            <li><a href="#conts_section">본문</a></li>
+            <li><a href="#footer">하단 정보</a></li>
+        </ul>
+    </div>
+
+	<div id="header">
+        <div id="header_wrap" class="pr_none">
+		<div id="gnb" class="clear_g">
+                <div id="util_menu">
+                    <p class="screen_out">상단 빠른 메뉴</p>
+                    <div class="top_left">
+                        <ul class="clear_g">
+                            <li><a href="//www.melon.com" class="btn_gnb btn_g_link1">멜론</a></li>
+                        </ul>
+                    </div>
+                    <div class="top_right">
+                        <ul class="clear_g">
+                            <li class="name" id="name_area"></li>
+                            <li><span id="login_area"></span></li>
+                            <li id="sub_area"></li>
+                            <li><a href="https://ticket.melon.com/customerservice/notice.htm" class="btn_gnb btn_g_customer">고객센터</a></li>
+                            <!-- 160511 이용안내 추가 --><li><a href="https://ticket.melon.com/customerservice/howto.htm" class="btn_gnb btn_g_howto">이용안내</a></li>
+                            <!-- 글로벌 링크 추가 -->
+                            <li class="global_link" >
+                            	<div id="ticket_global" onMouseOut="test();">
+                                    <div id="link00"><span>Language</span></div>
+                                    <div id="link01"><a href="//tkglobal.melon.com/main/index.htm?langCd=EN" target="_blank"><span>KOR</span></a></div>
+                                    <div id="link02"><a href="//tkglobal.melon.com/main/index.htm?langCd=CN" target="_blank"><span>JAP</span></a></div>
+                                    <div id="link03"><a href="//tkglobal.melon.com/main/index.htm?langCd=JP" target="_blank"><span>ENG</span></a></div>
+                                </div>
+                                <script>
+                                $("#ticket_global").hover(function(){
+                                    $("#link00").show();
+									$("#link01").show();
+									$("#link02").show();
+                                    $("#link03").show();
+                                    $("#ticket_global").css('border','solid 1px #b4b4b4');
+                                }, function(){
+									$("#link00").show();
+									$("#link01").hide();
+									$("#link02").hide();
+                                    $("#link03").hide();
+                                    $("#ticket_global").css('border','solid 1px #fff');
+                                });
+								
+                                $("#ticket_global > div").hover(function(){
+                                    $("#link00").attr("style","background: url(https://cdnticket.melon.co.kr/resource/image/web/common/top_ticket_global.png) no-repeat 0 -131px;");
+                                },function(){
+                                });
+								
+								function test(){
+									$("#link00").attr("style","width:100%;display:block;background-color:transparent;height:30px");
+								}
+                                </script>
+                            </li>
+                            <!-- //글로벌 링크 추가 -->
+                        </ul>
+                    </div>
+                </div>
+                <h1 id="logo"><a href="https://ticket.melon.com/"><img src="https://cdnticket.melon.co.kr/resource/image/web/common/logo.png" alt="Melon 티켓" /></a></h1>
+                <div class="srch_set">
+                    <fieldset>
+                        <legend>통합검색영역</legend>
+                        <input type="text" title="검색 입력 편집창"  name="" id="top_search" />
+                        <input type="hidden" id="searchValue">
+                        <input type="hidden" id="placeholderValue">
+                        <button type="button" class="btn_icon search_m" id="btn_top_search" title="검색" a_value=""><span class="btn_comm">검색</span></button>
+                    </fieldset>
+                </div>
+                <div class="cmn_banner" style="display: none;">
+                    <div class="gnb_banner_btn">
+                        <a href="" class="btn prev d_btn_ctrl" title="이전 이벤트 보기">이전 이벤트 보기</a>
+                        <a href="" class="btn next d_btn_ctrl" title="다음 이벤트 보기">다음 이벤트 보기</a>
+                    </div>
+                </div>
+            </div>
+
+<script type="text/javascript">
+    function displayLoginArea()
+    {
+        var _tgtDom = $("#login_area"), _appString = '';
+        _tgtDom.empty();
+        if(isMelonLogin()) {
+            _appString = '<a id="btnLogout" href="#" class="btn_gnb btn_g_logout">로그아웃</a>';
+            _appString = $(_appString);
+            _appString.on('click', function() {
+            	setCookie("coop","", -9999, "/", MELON.WEBSVC.POC.melonDomain); 
+            	setCookie("coop_funnel","", -9999, "/", MELON.WEBSVC.POC.melonDomain);
+                setCookie("corpCodeNo","", -9999, "/", MELON.WEBSVC.POC.melonDomain);   // 기업할인 삭제
+                preReservationCookieDel();  //선예매 인증 쿠키값 삭제
+                logout("", DeployPhaseUtils.convertUrl("http://ticket.melon.com"));
+            });
+            $("#sub_area").html('');
+
+            // 2803 - 카카오톡 아이콘 삭제로 displayId만 노출
+            $("#name_area").html((window.DOMPurify?DOMPurify.sanitize('<em>' + getDisplayId() + '</em> 님 반갑습니다!'):'<em>' + getDisplayId() + '</em> 님 반갑습니다!'));
+            
+        }
+        else {
+	            _appString = '<a href="javascript:loginStrat();" class="btn_gnb btn_g_login">로그인</a>';
+            $("#sub_area").html('<a href="' + DeployPhaseUtils.convertUrl('https://member.melon.com/muid/family/ticket/join/web/stipulationagreement_inform.htm?cpId=') + melon.getPocId() + '" class="btn_gnb btn_g_join">회원가입</a>');
+            $("#name_area").html('');
+        }
+        _tgtDom.html(_appString);
+    }
+
+    /**
+     * 쿠키 키값 조회 함수
+     * @param cname
+     * @returns {string|[]}
+     */
+    function getCookieSearch(cname) {
+        var name = cname;
+        var decodedCookie = decodeURIComponent(document.cookie);
+        var ca = decodedCookie.split(';');
+        var cookieArray = [];
+
+        for(var i = 0; i <ca.length; i++) {
+            var c = ca[i];
+            while (c.charAt(0) == ' ') { //공백 제거
+                c = c.substring(1);
+            }
+
+            if (c.indexOf(name) == 0) {
+                var tempCookieVal = c;
+                var tempCookieKeyLen = tempCookieVal.indexOf("=");
+                var newCookieKey = c.substring(0, tempCookieKeyLen);
+
+                cookieArray.push(newCookieKey);
+            }
+        }
+
+        if (cookieArray.length <= 0) {
+            return "";
+        }
+
+        return cookieArray;
+    }
+
+    /**
+     * 쿠키값 삭제 함수
+     */
+    function preReservationCookieDel(){
+        try {
+
+            var cookieKeyArr = getCookieSearch("K_USERCOND_");
+
+            if( _.isArray(cookieKeyArr) ) {
+                _.each(cookieKeyArr,function(key,i){
+                    setCookie(key,"", -9999, "/", MELON.WEBSVC.POC.melonDomain);   // 선예매 인증 쿠키 삭제
+                });
+            }
+
+        } catch (e) {
+
+        }
+
+    }
+
+    function loginStrat(){
+    	setCookie("cbo","0", "", "/", MELON.WEBSVC.POC.melonDomain); 
+    	location.replace(DeployPhaseUtils.convertUrl("https://accounts.melon.com/login/login.htm?cpId=") + melon.getPocId() + "&redirectURL=https://ticket.melon.com/main/readingGate.htm");
+    }
+    
+    function resetCookie(){
+		var referrer_domain = document.referrer;
+		
+		if(referrer_domain.indexOf("ticket.melon.com") == -1 && referrer_domain.indexOf("member.melon.com") == -1){
+        	setCookie("coop","", -9999, "/", MELON.WEBSVC.POC.melonDomain); 
+        	setCookie("coop_funnel","", -9999, "/", MELON.WEBSVC.POC.melonDomain); 
+        	setCookie("cbo","", -9999, "/", MELON.WEBSVC.POC.melonDomain); 
+		}
+    }
+    
+	$(document).ready(function(){
+	    //pocId 쿠키설정 실행
+	    try {
+	        melon.setPocId();
+	    } catch (e){
+	    }
+	    
+	    displayLoginArea();
+	    
+	    Search.init();
+
+
+        pushSearch();
+
+        $.ajax({
+            type : "GET",
+            url  : "/common/ajax/dealBanner.json",
+            async : false,
+            success : function(obj){
+                $.each(obj.dealAList, function(i, o) {
+                    $.each(o.imgList, function(j, img) {
+                        var $banner = $('<a class="item"></a>');
+                        $banner.attr('data-tiara-banner-id', o.bannerId);
+                        $banner.attr('data-tiara-banner-title', o.bannerTitle || '');
+                        $banner.attr('data-tiara-landing-type', img.landingRefType || '');
+                        $banner.attr('data-tiara-landing-value', img.landingRefValue || '');
+                        $banner.append($('<img height="75" width="280" alt="" />').attr('src', 'https://cdnticket.melon.co.kr/' + img.imgUrl));
+                        if(img.landingRefType == 'U'){
+                            $banner.attr({ 'target': '_blank', 'href': img.landingRefValue });
+                        } else {
+                            $banner.attr('href', '#none');
+                            $banner.on('click', (function(type, value) {
+                                return function() { bannerLanding(type, value); };
+                            })(img.landingRefType, img.landingRefValue));
+                        }
+                        $(".cmn_banner").prepend($banner);
+                    });
+                });
+                var showIndex = 0;
+                var cmnItem = $('#gnb .cmn_banner .item');
+                showIndex = Math.floor(Math.random() * $(cmnItem).length);
+                var cmnBtn = $('#gnb .cmn_banner .gnb_banner_btn a');
+                var cmnBtnPrev = $('#gnb .cmn_banner .gnb_banner_btn .prev');
+                var cmnBtnNext = $('#gnb .cmn_banner .gnb_banner_btn .next');
+                $(cmnItem).hide();
+                $(cmnItem).eq(showIndex).show();
+                if(obj.dealAList.length != 0){
+                    $('#gnb .cmn_banner').show();
+                    sendGnbBannerViewImp($(cmnItem).eq(showIndex), showIndex);
+                }
+                $(cmnBtn).hover(function(){
+                    $(this).addClass('hover')
+                    $(cmnBtn).mousedown(function(){$(this).addClass('active')});
+                    $(cmnBtn).mouseup(function(){$(this).removeClass('active')});
+                },function(){
+                    $(this).removeClass('hover').removeClass('active');
+                });
+                $(cmnBtnPrev).click(function(){
+                    var cmnBanLength = $(cmnItem).length - 1;
+                    if (showIndex == 0){
+                        $(cmnItem).hide();
+                        $(cmnItem).eq(cmnBanLength).show();
+                        showIndex = cmnBanLength;
+                    }else{
+                        $(cmnItem).hide();
+                        $(cmnItem).eq(showIndex-1).show();
+                        showIndex = showIndex - 1;
+                    }
+                    sendGnbBannerViewImp($(cmnItem).eq(showIndex), showIndex);
+                    return false;
+                })
+                $(cmnBtnNext).click(function(){
+                    var cmnBanLength = $(cmnItem).length - 1;
+                    if (showIndex == cmnBanLength){
+                        $(cmnItem).hide();
+                        $(cmnItem).eq(0).show();
+                        showIndex = 0;
+                    }else{
+                        $(cmnItem).hide();
+                        $(cmnItem).eq(showIndex+1).show();
+                        showIndex = showIndex + 1;
+                    }
+                    sendGnbBannerViewImp($(cmnItem).eq(showIndex), showIndex);
+                    return false;
+                })
+            },
+            error:function(e){
+                alert("요청사항을 처리중 오류가 발생했습니다.");
+            }
+        });
+
+
+	    
+	    resetCookie();
+	});
+	
+
+	var Search = {
+	    init : function() {
+	        var _this = this;
+	        // 검색 버튼 
+	        $('#btn_top_search').on('click', function(){
+	        	var _w = $('#top_search').val().trim();
+	        	var _d = $('#placeholderValue').val().trim(); //i9 대비
+	        	
+	        	 if( null === _w ||  1 > _w.length || _w == _d) {
+	        		 _w =   $('#searchValue').val().trim();
+	        	 }
+	        	
+	        	_this._search(_w);
+	        });
+	        
+	        // 검색어 입력칸
+	        $('#top_search').on('keydown', function(e) {
+	        	var _w = $('#top_search').val().trim();
+	        	
+	            // 입력박스 엔터처리
+	            if (13 === e.keyCode) {
+	                _this._search(_w);
+	            }
+	        });
+	    },
+	    
+	    _validate : function( pWord ) {
+	        if( null === pWord ||  1 > pWord.length ) {
+	            alert('검색어를 입력해 주세요.');
+	            return false;
+	        }
+            if (pWord.length > 150) {
+                alert("검색 가능한 최대 글자수를 초과하였습니다");
+                return false;
+            }
+	        return true;
+	    },
+	    
+	    _search : function( pWord ) {
+	        var _this = this;
+	        
+	        if( _this._validate(pWord) ) {
+	        	var pText = encodeURIComponent(pWord);
+	           location.href = 'https://ticket.melon.com/search/index.htm?q=' + pText;
+	        }
+	    }
+	};
+	
+	
+	function pushSearch(){
+		 
+	    $.ajax({
+		        type : "GET",
+		        url  : "/common/ajax/pushSearch.json",
+		        async : false,
+		        success : function(obj){
+		            $.each(obj.pushSearch, function(i, o) {
+
+						 $('#searchValue').val(o.KEYWORD_TEXT);
+						 $('#placeholderValue').val(o.DISP_TEXT);
+						 
+						$("#top_search").addClass("placeholder").attr('placeholder', o.DISP_TEXT).focus(function() {
+		            	        if(this.placeholder == o.DISP_TEXT) {
+		            	        	//this.removeClass("placeholder").val("");
+		            	        	$("#top_search").attr('placeholder', "");
+		            	        };
+		            	             $('#searchValue').val("");
+		            	   });
+		            });
+		        },
+		        error:function(e){
+		            alert("요청사항을 처리중 오류가 발생했습니다.");  
+		        }
+		   });
+		 
+		 
+	 };
+function openNewWin(url,options){
+    if(!options) options = '';
+    window.open(url,'',options);
+};
+
+/**
+ * GNB 핫딜배너 노출 로그를 전송한다.
+ * @param {jQuery} $banner 현재 노출된 배너 아이템
+ * @param {number} index 배너 노출 순서 (0-based)
+ */
+function sendGnbBannerViewImp($banner, index) {
+    if (!window.TiaraTrackerWrapper || !$banner || !$banner.length) {
+        return;
+    }
+
+    var bannerId = $banner.attr('data-tiara-banner-id') || '';
+    var bannerTitle = $banner.attr('data-tiara-banner-title') || '';
+
+    window.TiaraTrackerWrapper.viewImp({
+        action: {
+            name: 'banner_imp'
+        },
+        customProps: {
+            user_action: 'imp',
+            content_type: 'gnb',
+            content_id: bannerId,
+            content_title: bannerTitle
+        },
+        viewImpContents: {
+            layer1: 'gnb',
+            imp_ordnum: String(index + 1),
+            imp_id: bannerId,
+            copy: bannerTitle
+        }
+    });
+};
+
+// Tiara: GNB 핫딜배너 클릭 로그
+$(document).on('click', '#gnb .cmn_banner .item', function() {
+    if (!window.TiaraTrackerWrapper) { return; }
+
+    var $banner = $(this);
+    var bannerId = $banner.attr('data-tiara-banner-id') || '';
+    var bannerTitle = $banner.attr('data-tiara-banner-title') || '';
+    var $allItems = $('#gnb .cmn_banner .item:visible');
+    var ordnum = $allItems.index($banner) + 1;
+
+    var href = $banner.attr('href') || '';
+    var landingType = $banner.attr('data-tiara-landing-type') || '';
+    var landingValue = $banner.attr('data-tiara-landing-value') || '';
+    var clickUrl = '';
+
+    if (href && href !== '#none' && href !== '#') {
+        clickUrl = (href.indexOf('/') === 0) ? window.location.protocol + '//' + window.location.host + href : href;
+    } else {
+        clickUrl = TiaraTrackerWrapper.buildLandingUrl(landingType, landingValue);
+    }
+
+    window.TiaraTrackerWrapper.event({
+        action: {
+            name: 'banner_click'
+        },
+        click: {
+            layer1: 'gnb',
+            ordnum: String(ordnum),
+            click_url: clickUrl
+        },
+        customProps: {
+            user_action: 'click',
+            content_type: 'gnb',
+            content_id: bannerId,
+            content_title: bannerTitle
+        }
+    });
+});
+
+// Tiara: GNB 메뉴 탭 클릭 로그
+$(document).on('click', '#gnb_menu .btn_gnb_menu', function() {
+    if (!window.TiaraTrackerWrapper) { return; }
+
+    var tabTitle = $.trim($(this).text());
+
+    window.TiaraTrackerWrapper.event({
+        action: {
+            name: 'tab_click'
+        },
+        click: {
+            layer1: 'gnb',
+            copy: tabTitle
+        },
+        customProps: {
+            user_action: 'click'
+        }
+    });
+});
+</script>
+<div id="gnb_menu">
+                <ul class="list_gnb">
+                    <!-- <li class="nth1">
+                        <a href="https://ticket.melon.com/main/index.htm" class="btn_gnb_menu btn_gnb btn_g_menu01">홈</a>
+                    </li> -->
+                    <li class="nth2">
+						<a href="https://ticket.melon.com/concert/index.htm?genreType=GENRE_CON" class="btn_gnb_menu btn_gnb btn_g_menu02">콘서트</a>
+					</li>
+					<li class="nth3">
+						<a href="https://ticket.melon.com/concert/index.htm?genreType=GENRE_ART" class="btn_gnb_menu btn_gnb btn_g_menu03">뮤지컬/연극</a>
+					</li>
+                    <li class="nth12">
+                        <a href="https://ticket.melon.com/concert/index.htm?genreType=GENRE_FAN" class="btn_gnb_menu btn_gnb btn_g_menu12">팬클럽/팬미팅</a>
+                    </li>
+					<li class="nth10">
+						<a href="https://ticket.melon.com/concert/index.htm?genreType=GENRE_CLA" class="btn_gnb_menu btn_gnb btn_g_menu10">클래식</a>
+					</li>
+					<li class="nth11">
+						<a href="https://ticket.melon.com/concert/index.htm?genreType=GENRE_EXH" class="btn_gnb_menu btn_gnb btn_g_menu11">전시/행사</a>
+					</li>
+                    <li class="nth4">
+                        <a href="https://ticket.melon.com/region/index.htm" class="btn_gnb_menu btn_gnb btn_g_menu04">테마/지역</a>
+                    </li>
+                    <li class="nth5">
+                        <a href="https://ticket.melon.com/ranking/index.htm" class="btn_gnb_menu btn_gnb btn_g_menu05">랭킹</a>
+                    </li>
+                    <li class="nth6">
+                        <a href="https://ticket.melon.com/csoon/index.htm" class="btn_gnb_menu btn_gnb btn_g_menu06">티켓오픈소식</a>
+                    </li>
+                    <li class="nth7">
+                        <a href="https://ticket.melon.com/event/index.htm?mid=1" class="btn_gnb_menu btn_gnb btn_g_menu07">이벤트</a>
+                        <div class="lay_menu">
+                            <ul>
+                                <li><a href="https://ticket.melon.com/event/index.htm?mid=1" class="btn_gnb btn_g_menu0701">전체이벤트</a></li>
+                                <li><a href="https://ticket.melon.com/event/announced.htm?mid=3" class="btn_gnb btn_g_menu0703">당첨자발표</a></li>
+                                <li><a href="https://ticket.melon.com/event/my.htm?mid=4" class="btn_gnb btn_g_menu0704">참여이벤트</a></li>
+                            </ul>
+                        </div>
+                    </li>
+                    <!-- <li class="nth8">
+                        <a href="https://ticket.melon.com/foru/index.htm" class="btn_gnb_menu btn_gnb btn_g_menu08">For U</a>
+                    </li> -->
+                    <li class="nth9">
+                        <a href="https://ticket.melon.com/myticket/index.htm" class="btn_gnb_menu btn_gnb btn_g_menu09">마이티켓</a>
+                        <div class="lay_menu">
+                            <ul>
+                                <li><a href="https://ticket.melon.com/myticket/index.htm" class="btn_gnb btn_g_menu0901">마이티켓홈</a></li>
+                                <li><a href="https://ticket.melon.com/myticket/rsrvList.htm" class="btn_gnb btn_g_menu0902">예매확인/취소</a></li>
+                                <li><a href="https://ticket.melon.com/myticket/coupon.htm" class="btn_gnb btn_g_menu0903">할인쿠폰</a></li>
+                                <li><a href="https://ticket.melon.com/myticket/advtkList.htm" class="btn_gnb btn_g_menu0904">공연예매권</a></li>
+                            </ul>
+                        </div>
+                    </li>
+                </ul>
+            </div></div>
+	</div>
+
+	<script type="text/javascript" src="/resource/script/web/sns_share.js?t=201605231000"></script>
+    <div id="cont_wrap" class="clear_g">
+        <div id="conts_section" class="pr_none">
+            <!-- contents -->
+            <div id="conts" class="clear_g">
+                <div class="section_ticketopen_view">
+
+                    <div class="wrap_consert_cont"><!-- wrap_consert_cont 상세 상단 -->
+                        <div class="box_consert_thumb thumb_130x184">
+                            <img onerror="noImage(this, 130, 180)" src="https://cdnticket.melon.co.kr/resource/image/upload/ticketopen/2026/12/202612091854219a7f8192-7312-4452-90d3-1d4870cc4b5d.png/melon/resize/130x184/strip/true" width="130" height="184" alt="" />
+                            <span class="frame"></span>
+                        </div>
+
+                        <div class="box_consert_txt">
+                            <p class="point"><span class="ico_list ico_list1">단독판매</span></p>
+                            <p class="tit">2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내</p>
+                            <dl class="register_info">
+                                <dt class="first tit_date">등록일</dt>
+                                <dd class="txt_date">2026.12.09</dd>
+                                <dt class="tit_review">조회</dt>
+                                <dd class="txt_review">620</dd>
+                            </dl>
+                            <p class="txt_comment">
+                            </p>
+                            </div>
+                        <div class="link_sns">
+                            <a href="javascript:;" class="fw" id="musFacebook"><span class="ico">페이스북</span></a><a href="javascript:;" class="x" id="musTwitter"><span class="ico">X</span></a><a href="#none" class="url" id="musURL" style="display:none;"><span class="ico" id="url_text">URL</span></a>
+                            
+                        </div>
+                    </div><!-- //wrap_consert_cont 상세상단 -->
+					<div class="wrap_ticketopen_schedule">
+                        <p class="tit_sub_float">티켓오픈일정</p>
+                        <div class="box_ticketopen_schedule">
+                            <ul class="list_schedule">
+                                <li class="first">
+									 	<p class="tit_consert">2026 IREAH CHRISTMAS FAN MEETING</p>
+	                                	<dl class="schedule_info">
+									<dt class="tit_type">티켓오픈 </dt>
+			                                  	 	<dd class="txt_date"><span class="blit">:</span>2026년 12월 11일 (금) 18:00</dd>
+                                                   </dl>
+				                                    <div class="box_link">
+                                                        <a href="#none" onclick="javascript:bannerLanding('TD', '214508');" class="button btColorGreen"><span class="btSizeM40">상세보기</span></a>
+				                                        </div>
+				                            </li>
+	                             	</ul>
+                        </div>
+                    </div>
+                    <div class="wrap_detailview_cont">
+                        <p class="none">상세정보 콘텐츠</p>
+                        <div class="wrap_detail_left_cont"><!-- 왼쪽콘텐츠 시작 -->
+                        <div class="box_artist_checking">
+                                <p class="tit_sub_float">출연진 <span class="btn_flexible btn_num_radius"><span>1</span></span></p>
+                                <ul class="list_artist">
+                                <li class="first">
+                                        <label  for="chk1">
+                                            <span class="check">
+                                                <span class="thumb">
+                                                    <img onerror="noArtistImage(this, 100, 100)" src="https://cdnimg.melon.co.kr/cm2/artistcrop/images/019/57/105/1957105_20261127100145.jpg" width="100" height="100" alt="" style="vertical-align:top;" />
+                                                    <span class="frame_100_100_radius"></span>
+                                                </span>
+                                                <!-- 유저 선택시 on클래시 추가 -->
+                                                    <input onclick="javascript:setArtistInterest(1957105, this);" type="button" id="chk1" class="btn_check" value="0" />
+                                                    </span>
+                                        </label>
+                                        <a href="#none" onclick="javascript:bannerLanding('AR', '1957105');" class="txt_name">
+                                            <strong class="singer">이레 (IREAH)</strong>
+                                            <span class="part">역할없음</span>
+                                        </a>
+                                    </li>
+                                <li class="no_artist "><!-- 출연진이 6명 이하일 경우 no_artist 클래스 추가 레이블, 인풋 삭제  -->
+                                        <span class="check">
+                                            <span class="thumb"><img onerror="noArtistImage(this, 100, 100)" src="../../resource/image/web/thumb/thumb_320_300.png" width="100"    height="100" alt="" style="vertical-align:top;" /></span>
+                                        </span>
+                                        <a href="#none" class="txt_name">
+                                            <strong class="singer"></strong>
+                                            <span class="part"></span>
+                                        </a>
+                                    </li>
+                                <li class="no_artist "><!-- 출연진이 6명 이하일 경우 no_artist 클래스 추가 레이블, 인풋 삭제  -->
+                                        <span class="check">
+                                            <span class="thumb"><img onerror="noArtistImage(this, 100, 100)" src="../../resource/image/web/thumb/thumb_320_300.png" width="100"    height="100" alt="" style="vertical-align:top;" /></span>
+                                        </span>
+                                        <a href="#none" class="txt_name">
+                                            <strong class="singer"></strong>
+                                            <span class="part"></span>
+                                        </a>
+                                    </li>
+                                <li class="no_artist "><!-- 출연진이 6명 이하일 경우 no_artist 클래스 추가 레이블, 인풋 삭제  -->
+                                        <span class="check">
+                                            <span class="thumb"><img onerror="noArtistImage(this, 100, 100)" src="../../resource/image/web/thumb/thumb_320_300.png" width="100"    height="100" alt="" style="vertical-align:top;" /></span>
+                                        </span>
+                                        <a href="#none" class="txt_name">
+                                            <strong class="singer"></strong>
+                                            <span class="part"></span>
+                                        </a>
+                                    </li>
+                                <li class="no_artist "><!-- 출연진이 6명 이하일 경우 no_artist 클래스 추가 레이블, 인풋 삭제  -->
+                                        <span class="check">
+                                            <span class="thumb"><img onerror="noArtistImage(this, 100, 100)" src="../../resource/image/web/thumb/thumb_320_300.png" width="100"    height="100" alt="" style="vertical-align:top;" /></span>
+                                        </span>
+                                        <a href="#none" class="txt_name">
+                                            <strong class="singer"></strong>
+                                            <span class="part"></span>
+                                        </a>
+                                    </li>
+                                </ul>
+                                </div>
+                            <div class="box_concert_time">
+                                <p class="tit_sub_float">기본정보</p>
+                                <div class="data_txt">
+                                	<p><span style="font-size: 11pt;">- 공 연 명 : 2026 IREAH CHRISTMAS FAN MEETING</span><br><span style="font-size: 11pt;">- 공연일시 : 2026년 12월 24일(목요일) 오후 3시</span><br><span style="font-size: 11pt;">- 공연장소 : 살롱 문보우</span><br><span style="font-size: 11pt;">- 관람등급 : 만13세 이상</span><br><span style="font-size: 11pt;">- 관람시간 : 60분</span><br><span style="font-size: 11pt;">- 티켓가격 : 55,000</span>&nbsp;</p></div>
+                            </div>
+                            <div class="box_concert_info">
+                                <p class="tit_sub_float">공연소개</p>
+                                <div class="concert_info_txt">
+                                	<p><span style="font-size: 11pt;">이레와 함께하는 특별한 크리스마스.</span><br><span style="font-size: 11pt;">소중한 추억으로 가득한 하루를 만들어보세요.</span>&nbsp;</p></div>
+                            </div>
+                            <div class="box_agency">
+                                <p class="tit_sub_float">기획사 정보</p>
+                                <div class="txt">
+                                
+                                주 최 : 주식회사 쿠즈<br>주 관 : 주식회사 쿠즈<br>문 의 : 070-8065-0214 / koodsinc@gmail.com</div>
+                            </div>
+                            </div><!-- //왼쪽콘텐츠 끝 -->
+
+
+                        <div class="wrap_detail_right_cont"><!-- 오른쪽콘텐츠 시작 -->
+                            <div class="box_side_banner"><!-- 사이드 배너 -->
+                            </div>
+
+                        </div><!-- //오른쪽콘텐츠 끝 -->
+
+                    </div><!-- //wrap_detailview_cont -->
+
+                </div><!-- //section_detailview_product -->
+                
+                <!-- 20160408 버튼영역 추가 -->
+                <div class="btn_ticketopen">
+                    <span class="button btColorWB"><a href="javascript:;" id="btnGoBack" class="btSizeL">목록</a></span>
+                </div>
+            </div>
+            <!-- //contents -->
+        </div>
+    <form id="mForm" name="mForm">
+        <input type="hidden" name="csoonId" value="13476" />
+        <input type="hidden" name="memberKey" value="" />
+    </form>        
+    </div>
+<span id="selectUrl" style="display:none"></span>    
+<script type="text/javascript" src="/resource/script/web/main/melonticket_main.js"></script>
+<script type="text/javascript">
+var CURRENT_PAGE_TYPE='csoon'; //constants
+$(document).ready(function(){
+    $(".nth6").addClass("on");
+
+    //HACK: 텍스트 코멘트 P 태그에 삽입.
+    $('.txt_comment').html($('div[name=txt_comment_value]').html());
+
+    //목록으로
+    $('#btnGoBack').off().on('click',function(){
+    	var referer_domain = 	parent.document.referrer;
+    	
+    	if( referer_domain == "https://ticket.melon.com/csoon/index.htm"){
+    		history.go(-1);
+    	}else{
+			document.location.href = "/csoon/index.htm";
+    	}
+    });
+    
+	if(isMelonLogin()) {
+        foruInfo();
+	}else{
+		
+		foruInfo();
+		/* foruInfoOff(); */
+	}
+});
+    
+$(function(){
+    //페이스북
+    $("#musFacebook").click(function(){
+        //var link = location.href;
+        var params = $.param({type:CURRENT_PAGE_TYPE,contId:'13476'}); //160520 link 직접 입력에서 landingUrl 거치는 것으로 변경
+        shareFacebookWithUrl(params, function(){
+            if(isMelonLogin()) {
+                $.ajax({
+                    type : "GET",
+                    url  : "/performance/ajax/writeLog.json",
+                    async : false,
+                    data : {snsCompany:'facebook', contsId:13476, contsType:'csoon'},
+                    success : function(obj){
+                    }
+                });
+            }
+        });
+        //var name = '2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내';
+        //var description = "멜론 티켓";
+        //window.open("https://www.facebook.com/dialog/feed?app_id="+facebookAppId+"&caption=ticket.melon.com&display=popup&redirect_uri=https://www.melon.com/sns/snsposting_close.htm&name="+encodeURIComponent('2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내')+"&picture="+encodeURIComponent(imgUrl)+"&link="+encodeURIComponent(location.href)+"&description="+encodeURIComponent('2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내'));
+    });
+    
+    //트위터
+    $("#musTwitter").click(function(){
+        /* shareTwitter("2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내",location.href);
+        if(isMelonLogin()) {
+            $.ajax({
+                type : "GET",
+                url  : "/performance/ajax/writeLog.json",
+                async : false,
+                data : {snsCompany:'twitter', contsId:13476, contsType:'csoon'},
+                success : function(obj){
+                }
+            });
+        } */
+        var params = $.param({type:CURRENT_PAGE_TYPE,contId:'13476'}); //160520 link 직접 입력에서 landingUrl 거치는 것으로 변경
+        shareTwitterCallback('2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내',params,' ',function(){
+            if(isMelonLogin()) {
+                $.ajax({
+                    type : "GET",
+                    url  : "/performance/ajax/writeLog.json",
+                    async : false,
+                    data : {snsCompany:'twitter', contsId:13476, contsType:'csoon'},
+                    success : function(obj){
+                    }
+                });
+            }
+        });
+    });
+    //URL
+    $("#musURL").click(function(e){
+        copyUrl("https://ticket.melon.com/csoon/detail.htm?csoonId=13476",e);
+    });
+});
+
+function setInterest(prodId, el) {
+
+    var me = el;
+    $.ajax({
+        type  : "POST",
+        url   : "/csoon/ajax/setInterest.json" ,
+        async : false,
+        data  : {"prodId" : prodId},
+        success : function(result){
+            if(result.itemInfo.INTEREST_FLG == 'Y') {
+                $(me).removeClass("btn_like_planner btn_like_planner_off");
+                $(me).addClass("btn_like_planner");
+                $(me).html("<span>공연플래너</span>");
+                $(me).focus();
+                melonTicket.toast('공연플래너 추가 되었습니다.');
+            } else {
+                $(me).removeClass("btn_like_planner btn_like_planner_off");
+                $(me).addClass("btn_like_planner_off");
+                $(me).html("<span>공연플래너 담기</span>");
+                $(me).focus();
+                melonTicket.toast('공연플래너 삭제 되었습니다.');
+            }
+            
+        },
+        error:function(e){  
+            alert("요청사항을 처리중 오류가 발생했습니다."); 
+        }
+    });
+}   
+
+function loginCallback()
+{
+    location.reload();
+}
+
+function setArtistInterest(recmdVal, el) {
+    var me = el;
+    if(!isMelonLogin()) //로그인 체크
+    {
+        document.domain = "melon.com";
+        location.href = DeployPhaseUtils.convertUrl("https://accounts.melon.com/login/login.htm?cpId=") + melon.getPocId() + '&redirectURL=' + encodeURIComponent(location.href);
+    }
+    else {
+        $.ajax({
+            type  : "POST",
+            url   : "/csoon/ajax/setArtistRecmd.json" ,
+            async : false,
+            data  : {"recmdVal" : recmdVal},
+            success : function(result){
+                if(result.result == 1) {
+                    $(me).addClass("on");
+                    melonTicket.toast('For U 아티스트에 추가되었습니다.');
+                } else {
+                    $(me).removeClass("on");
+                    melonTicket.toast('For U 아티스트에서 삭제되었습니다.');
+                }
+            },
+            error:function(e){  
+                alert("요청사항을 처리중 오류가 발생했습니다."); 
+            }
+        });
+    }
+}
+
+function openLanding(type, id) {
+    bannerLanding(type, id);
+}
+
+function goArtistList() {
+    document.domain = "melon.com";
+    window.open("", "ArtistListPopup", "width=600, height=700, scrollbars=yes");
+    
+    var f = document.mForm;
+    f.target = "ArtistListPopup";
+    f.action = "/csoon/popup/artistList.htm";
+    f.submit();
+}
+
+function foruInfoOff(){
+	 $('a[id^=prod_]').hide();						//공연플레너 감춤
+	 $('input[id^=chk]').attr('class', 'btn_check');  //출연진 forU 표시 off
+}
+
+function foruInfo(){
+	   var csoonId = 13476;
+	    $.ajax({
+		        type : "GET",
+		        url  : "/csoon/foruInfo.json",
+		        async : false,
+		        data  : {csoonId:csoonId,},
+		        success : function(d){
+		        	try{
+		            $.each(d.ticketList, function(i, o) {
+						if(o.INTERESTFLG == "Y"){
+							$("#prod_"+o.PRODID).attr('class', 'button btColorWhite btn_like_planner');
+							$("#span_"+o.PRODID).text("공연플래너");
+							
+						}else{
+							$("#prod_"+o.PRODID).attr('class', 'button btColorWhite btn_like_planner_off');
+							$("#span_"+o.PRODID).text("공연플래너 담기");
+						}
+		            });
+		        	} catch(e) {}
+		        	try{
+		            $.each(d.artistList, function(i, o) {
+		            	var chk_index = i+1;
+		            	if(o.INTERESTFLG != "0" && o.INTERESTFLG != null){
+		            		$("#chk"+chk_index).attr('class','btn_check on');
+
+		            	}else{
+		            		$("#chk"+chk_index).attr('class','btn_check');
+		            	}
+		            });
+		        	} catch(e) {}
+		        },
+		        error:function(e){
+		            //alert("요청사항을 처리중 오류가 발생했습니다.");  
+		        }
+		   });
+	    
+}
+</script>
+<!-- Kakao Pixel Code -->
+<script type="text/javascript">
+    kakaoPixel("1432956840521218273").pageView("WEB-CommingSoon");
+    kakaoPixel("1432956840521218273").viewContent({
+        id: '13476'
+    });
+</script>
+<!-- End Kakao Pixel Code -->
+
+<!-- 네이버 광고 로그분석 -->
+<!-- 공통 적용 스크립트 , 모든 페이지에 노출되도록 설치. 단 전환페이지 설정값보다 항상 하단에 위치해야함 -->
+<script type="text/javascript" src="//wcs.naver.net/wcslog.js"> </script>
+<script type="text/javascript">
+    // console.log("##########################################");
+    // console.log("##########################################");
+    // console.log("네이버 광고 로그 분석 공통 스크립트 실행");
+    // console.log("views/csoon/detail.jsp");
+    // console.log("##########################################");
+    // console.log("##########################################");
+    if (!wcs_add) var wcs_add={};
+    wcs_add["wa"] = "s_585b06516861";
+    if (!_nasa) var _nasa={};
+    if(window.wcs){
+        wcs.inflow("melon.com");
+        wcs_do(_nasa);
+    }
+</script>
+<!-- END 네이버 광고 로그분석 -->
+
+<!-- footer -->
+    <div id="footer" class="my_fold">
+        <div class="btn_top_wrap">
+            <a href="#skip_nav" class="btn_top" title="맨 위로 가기" style=""><span>맨 위로 가기</span></a><!-- scrollTop 1800 -->
+        </div>
+        <div class="footer_quick_link">
+            <div class="l_box">
+                <a href="//www.melon.com" class="linking5">Melon</a>
+            </div>
+            <div class="r_box">
+                <a href="https://ticket.melon.com/customerservice/howto.htm" class="r_box_m1">예매가이드</a>
+                <a href="https://ticket.melon.com/customerservice/partnership_guide.htm" class="r_box_m2">티켓판매제휴</a>
+                <!-- 20160317추가 -->
+                <span class="r_box_m3">예매문의(1588-2314)</span>
+            </div>
+        </div>
+        <div class="inner_footer">
+            <!-- UX-1513 -->
+            <ul class="clear_g">
+                <li class="first_child"><a href="https://kakaoent.com/" title="회사소개" target="_blank">회사소개</a></li>
+                <li><a href="javascript:MELON.WEBSVC.POC.link.goTerms('use', 'use');" title="멜론이용약관">이용약관</a></li>
+                <li><a href="#none" onclick="openWinPop2('https://ticket.melon.com/common/popup/ticketAgreementPop.htm',845,750); return false;" title="멜론티켓이용약관">멜론티켓이용약관</a></li>
+                <!-- <li><a href="https://checkout-web.kakao.com/terms/paid" target="_blank" title="전자금융거래약관">전자금융거래약관</a></li> -->
+                <!-- MELONUIT-268 -->
+                <!-- <li><a href="https://info.melon.com/terms/web/terms1_3.html" title="위치기반서비스 이용약관" target="_blank">위치기반서비스 이용약관</a></li> -->
+                <!-- //MELONUIT-268 -->
+                <li><a href="javascript:MELON.WEBSVC.POC.link.goTerms('privateinfo', 'privateinfo');" title="개인정보처리방침"><strong>개인정보처리방침</strong></a></li>
+                <li><a href="javascript:MELON.WEBSVC.POC.link.goTerms('youth', 'youth');" title="청소년보호정책">청소년보호정책</a></li>
+                <li><a href="https://ticketpartner.melon.com/login/loginForm.htm" title="파트너센터" target="_blank">파트너센터</a></li>
+            </ul>
+            <p>
+                <span class="first"><strong>㈜카카오엔터테인먼트</strong></span><span>경기도 성남시 분당구 판교역로 235, 에이치스퀘어 N동 8, 9, 10층</span><span>공동대표이사 : 고정희, 장윤중</span><span class="first">사업자등록번호 : 220-88-02594</span><br />
+                <span class="first">통신판매업신고번호 : 2018-성남분당B-0004 <a href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=2208802594" class="btn-info" title="사업자정보확인" target="_blank">사업자정보확인</a></span><span class="first">고객센터(평일/주말 09:00~18:00) : 1899-0042 (유료)</span><br />
+                <span class="first">호스팅서비스사업자 : (주)카카오엔터테인먼트</span><span>© Kakao Entertainment Corp.</span>
+            </p>
+            <!-- //UX-1513 -->
+            <!-- 20160509 구매안전 서비스 -->
+            <div class="safe_service">
+            	<dl>
+                	<dt>신한은행 구매안전 서비스</dt>
+                    <dd>고객님은 안전거래를 위해 현금으로 결제시 <br>멜론티켓에서 가입한 신한은행으로 <br>구매안전서비스를 이용하실 수 있습니다.</dd>
+                    <dd><a href="https://cdnticket.melon.co.kr/resource/image/web/etc/melonticket_ent_guarantee_2026.pdf" target="_blank">서비스 가입사실 확인</a></dd>
+                </dl>
+            </div>
+        </div>
+        <div class="ban">
+            <a href="//www.melon.com/footer/awrad.htm?pageType=02"><img width="101" height="27" src="https://cdnticket.melon.co.kr/resource/image/web/common/ban_footer01_190702.png" alt="2019 대한민국 퍼스트브랜드 대상"></a>
+            <a href="//www.melon.com/footer/awrad.htm?pageType=04"><img width="125" height="25" src="https://cdnticket.melon.co.kr/resource/image/web/common/ban_footer02_190702.png" alt="2019 소비자가 뽑은 가장 신뢰하는 브랜드 대상"></a>
+            <a href="//www.melon.com/footer/awrad.htm?pageType=03"><img width="113" height="25" src="https://cdnticket.melon.co.kr/resource/image/web/common/ban_footer03_190702.png" alt="한국능률협회컨설팅 2018 브랜드 파워 1위"></a>
+            <!-- <a href="#"><img width="118" height="25" src="http://cdnticket.melon.co.kr/resource/image/web/common/ban_footer04_170316.png" alt="2016 대한민국 브랜드 고객충성도 1위"></a> -->
+            <a href="//www.kdce.or.kr/user/ctf/clmsCtfTransList.do?NmberBusiRegNo=1388105876&amp;websiteName=www.melon.com&amp;SUB=FB" target="_blank"><img width="82" height="22" src="https://cdnticket.melon.co.kr/resource/image/web/common/ban_footer05_170316.png" alt="음악저작권 이용허락 인증"></a>
+            <a href="//copyrightok.kr/" target="_blank"><img src="https://cdnticket.melon.co.kr/resource/image/web/common/ban_footer06_200115.png" alt="클린사이트"></a>
+            <!-- MELONUIT-268 ISMSP 인증마크 삭제 -->
+            <!-- <img src="https://cdnticket.melon.co.kr/resource/image/web/common/ban_footer07_200120.png" alt="정보보호 관리체계 ISMS 인증"> -->
+            <!-- MELONUIT-268 -->
+        </div>
+        <a href="#" class="btn_top" title="맨 위로 가기" style="display: none;">맨 위로 가기</a>
+    </div>
+    <!-- //footer -->
+<script type="text/javascript">
+function openWinPop2(url,w,h,options){
+    if(!options) options = "resizable=no toolbar=no menubar=no location=no scrollbars=yes status=yes";
+    var opt = "width=" + w + " height=" + h + " " + options;
+    window.open(url,name,opt);
+};
+if(window['openNewWin'] == void 0){ //old browser's window has object check
+    var openNewWin = function (url,options){
+        if(!options) options = '';
+        window.open(url,'',options);
+    };
+}
+</script>
+</div>
+
+<script type="text/javascript">
+    var httpWww = DeployPhaseUtils.convertUrl("http://ticket.melon.com");
+    var httpsWww = DeployPhaseUtils.convertUrl("https://ticket.melon.com");
+    var POC_ID = "WP15";
+</script>
+
+<script type="text/javascript" src="/resource/script/web/common/melonweb_comm.js?t=20260811170318"></script>
+<script type="text/javascript" src="/resource/script/web/common/melonweb_play.js?t=20261109180420"></script>
+<script type="text/javascript" src="/resource/script/web/common/melonweb_cm.js?t=20180709"></script>
+
+<script type="text/javascript">
+    var melon = MELON.WEBSVC.POC;
+    try {
+        document.domain="melon.com";
+    } catch(e) {}
+
+    //pocId 쿠키설정 실행
+    try {
+        melon.setPocId();
+    } catch (e){}
+</script>
+
+<script type="text/javascript" src="/resource/script/web/common/socket.io.js"></script>
+<script type="text/javascript" src="https://cdnimg.melon.co.kr/static/web/resource/script/w1/fl/7/uot4m6bho9.js"></script>
+
+<script type="text/javascript" src="/resource/script/web/common/melonweb_cmtpgn.js?t=20200115"></script>
+</body>
+</html>

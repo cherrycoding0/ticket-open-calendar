@@ -1,0 +1,45 @@
+[
+  {
+    "notice": {
+      "vendor_id": "melon",
+      "vendor_notice_id": "13476",
+      "title": "2026 IREAH CHRISTMAS FAN MEETING 티켓 오픈 안내",
+      "notice_url": "https://ticket.melon.com/csoon/detail.htm?csoonId=13476",
+      "badge": null,
+      "posted_at": "2026-12-09",
+      "open_at": "2026-12-11T18:00:00+09:00",
+      "parse_status": "ok",
+      "parse_error": "취소 마감 미확인(멜론 규정 없음)"
+    },
+    "show": {
+      "title": "2026 IREAH CHRISTMAS FAN MEETING",
+      "venue": "살롱 문보우",
+      "genre": "fanmeeting"
+    },
+    "link": {
+      "vendor_id": "melon",
+      "vendor_product_id": "214508",
+      "product_url": "https://ticket.melon.com/performance/index.htm?prodId=214508",
+      "notice_url": "https://ticket.melon.com/csoon/detail.htm?csoonId=13476"
+    },
+    "show_dates": [
+      {
+        "starts_at": "2026-12-24T15:00:00+09:00",
+        "date_only": false
+      }
+    ],
+    "schedules": [
+      {
+        "kind": "general",
+        "starts_at": "2026-12-11T18:00:00+09:00",
+        "label": null,
+        "source": "collected"
+      }
+    ],
+    "first_date": "2026-12-24",
+    "first_at": "2026-12-24T15:00:00+09:00",
+    "match": {
+      "verdict": "new"
+    }
+  }
+]

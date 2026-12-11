@@ -328,14 +328,14 @@ async function cancelRuleFor(d, showId) {
 //  - merge 판정: 기존 공연에 show_links + 티켓링크 일정(오픈, 예매처별 취소 마감) 추가. 공연장·제목은 기존 것 유지, 시간 미정 회차만 채움
 //  - 그 외: 공연 생성
 //  locked 행, source가 collected/computed가 아닌 행(admin 수정)은 덮어쓰지 않는다. schedules 키에 vendor_id를 넣어 NOL 행과 섞이지 않게 한다.
-async function writeRecords(d, rec, match) {
+async function writeRecords(d, rec, match, vendor = VENDOR) {
   const now = new Date().toISOString();
-  const found = await d.select("show_links", `select=show_id,shows!inner(merged_into_id)&vendor_id=eq.${VENDOR}&product_url=eq.${encodeURIComponent(rec.link.product_url)}`);
+  const found = await d.select("show_links", `select=show_id,shows!inner(merged_into_id)&vendor_id=eq.${vendor}&product_url=eq.${encodeURIComponent(rec.link.product_url)}`);
   let showId, mode;
   if (found.length) {
     showId = found[0].shows?.merged_into_id || found[0].show_id;
     const links = await d.select("show_links", `select=vendor_id&show_id=eq.${showId}`);
-    mode = links.every((l) => l.vendor_id === VENDOR) ? "own" : "merged";
+    mode = links.every((l) => l.vendor_id === vendor) ? "own" : "merged";
     await d.update("shows", `id=eq.${showId}`, { last_collected_at: now });
   } else if (match.verdict === "merge") {
     showId = match.show.id; mode = "merged";
@@ -356,10 +356,10 @@ async function writeRecords(d, rec, match) {
   const toUpsert = [];
   for (const x of rec.show_dates) {
     const sameDay = current.find((r) => kstDate(r.starts_at) === kstDate(x.starts_at));
-    if (!sameDay) { toUpsert.push(mode === "own" ? x : { ...x, time_source: VENDOR }); continue; }
+    if (!sameDay) { toUpsert.push(mode === "own" ? x : { ...x, time_source: vendor }); continue; }
     if (sameDay.locked) continue; // admin이 고친 회차(7차 SQL locked)는 덮어쓰지 않는다
     if (sameDay.date_only && !x.date_only && mode === "merged") {
-      await d.update("show_dates", `id=eq.${sameDay.id}`, { starts_at: x.starts_at, date_only: false, time_source: VENDOR });
+      await d.update("show_dates", `id=eq.${sameDay.id}`, { starts_at: x.starts_at, date_only: false, time_source: vendor });
       sameDay.starts_at = x.starts_at; sameDay.date_only = false; remember(sameDay);
     } else if (mode === "own" && !x.date_only && !current.some((r) => new Date(r.starts_at).getTime() === new Date(x.starts_at).getTime())) toUpsert.push(x);
   }
@@ -369,14 +369,14 @@ async function writeRecords(d, rec, match) {
   }
   const wanted = rec.schedules; // 취소 마감은 예매처별로 따로 둔다(합쳐진 공연도)
 
-  const existing = await d.select("schedules", `select=id,kind,label,show_date_id,starts_at,source,locked,rule_key,vendor_id&show_id=eq.${showId}&vendor_id=eq.${VENDOR}`);
+  const existing = await d.select("schedules", `select=id,kind,label,show_date_id,starts_at,source,locked,rule_key,vendor_id&show_id=eq.${showId}&vendor_id=eq.${vendor}`);
   const keyOf = (s) => `${s.kind}|${s.kind === "cancel_deadline" ? "" : s.label ?? ""}|${s.show_date_id ?? ""}|${s.rule_key ?? ""}`;
   const byKey = new Map(existing.map((s) => [keyOf(s), s]));
   let inserted = 0, updated = 0, skipped = 0;
   for (const s of wanted) {
     const showDateId = s.for_show_date ? dateIds.get(new Date(s.for_show_date).getTime()) ?? dateIds.get(kstDate(s.for_show_date)) ?? null : null;
     if (s.kind === "cancel_deadline" && !showDateId) { skipped++; continue; }
-    const row = { show_id: showId, vendor_id: VENDOR, kind: s.kind, starts_at: s.starts_at, label: s.label, source: s.source, rule_key: s.rule_key ?? null, show_date_id: showDateId };
+    const row = { show_id: showId, vendor_id: vendor, kind: s.kind, starts_at: s.starts_at, label: s.label, source: s.source, rule_key: s.rule_key ?? null, show_date_id: showDateId };
     const ex = byKey.get(keyOf(row));
     if (!ex) { await d.insert("schedules", row); inserted++; continue; }
     if (ex.locked || !["collected", "computed"].includes(ex.source)) { skipped++; continue; }
@@ -449,4 +449,4 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
-export { fetchListPage, buildRecords, matchShow, loadExistingShows, loadDecisions, writeRecords, cancelRuleFor, db, PRODUCT_URL, CONCERT_SUB_CATEGORY, VENDOR as TL_VENDOR, clean };
+export { fetchListPage, buildRecords, matchShow, loadExistingShows, loadDecisions, writeRecords, cancelRuleFor, db, PRODUCT_URL, CONCERT_SUB_CATEGORY, VENDOR as TL_VENDOR, clean, cleanTitle, htmlToText, findDates, findTimes, parseTimeLine, kstDate, sleep, UA, DELAY_MS };
