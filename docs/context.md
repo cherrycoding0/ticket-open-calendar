@@ -128,3 +128,11 @@
 ### 결론
 - 먼저 할 쪽: 티켓링크. 목록 JSON 한 번에 공연장·상품 URL·장르·본문까지 와서 공지 상세 조회가 필요 없다(3페이지 × 1요청). 멜론은 목록(10건/페이지) + 공지 상세 + 상품 페이지 3단계이고 회차·취소 마감도 문장 파싱/미확인.
 - NOL과 합칠 기준: 공연장 이름(정규화: 공백·괄호 제거) + 첫 공연일(날짜) + 제목 유사도. 티켓링크 손태진·변진섭(이천/천안)은 NOL에도 있어 표본으로 쓸 수 있음(NOL "2027 손태진 … - 성남" 1회차 2027-02-20 vs 티켓링크 공연 기간 시작 2027-02-20, 공연장 성남아트센터 오페라하우스 동일).
+
+## 티켓링크 수집기 (collector/ticketlink.js, 2026-12-11, 1단계 dry-run까지)
+- 목록 JSON 최대 3페이지(2초 간격), subCategoryId=14만, webExposureYn=N(국내 비노출)은 제외. globalWebExposureYn=Y는 "글로벌에도 노출"이라 제외하지 않음(CRAVITY 팬파티처럼 국내 공연). 공지 상세·상품 페이지 안 엶.
+- 파싱: 공연장=placeName, 상품 URL=/product/{productId}(없으면 공지 URL), 오픈 일시=ticketOpenDatetime → kind general(선예매 구분 없음). 회차=본문 "공연 기간"(범위면 날짜 전개, 31일 상한) + "공연 시간"(요일별 "토 17시 / 일 15시", 평일/주말, 여러 시각) → 못 풀면 date_only + needs_review. 취소 마감 없음(화면에 "확인 필요"). registerDatetime은 epoch ms.
+- 합치기(matchShow): 기존 공연(merged_into_id null, 티켓링크 링크 없는 것)과 공연장 정규화(공백·괄호 제거, 포함 관계 허용) + 첫 공연일 + 제목 bigram Dice. 공연장·날짜 일치 & sim≥0.45 → merge, 둘 중 하나 일치 + 보조 조건 → candidate(따로 넣고 vendor_notices.parse_error "합치기 후보: …"), 그 외 new.
+- dry-run은 SUPABASE_URL + SUPABASE_ANON_KEY(publishable)로 읽기만 해서 판정. 표본 결과 docs/samples/ticketlink-dry-run.json: 손태진 성남 merge(공연장·날짜·제목 모두 일치), 변진섭 천안 candidate(제목·날짜 일치, 공연장 "천안 봉서홀" vs NOL "천안시청 봉서홀" 불일치), KIM JAE WON 팬미팅 new.
+- 미구현: writeRecords(2단계). 쓰기 때 schedules 키에 vendor_id를 넣어 NOL 일반예매 행을 덮어쓰지 않게 할 것. merge면 show_links + 티켓링크 general 일정만 추가.
+- 5차 마이그레이션 초안 supabase/migrations/20261211000000_ticketlink_rules.sql(미적용): vendors.ticketlink active, refund_rules 티켓링크 before_show_10d/7d/3d, 멜론 general_open_plus_7d(enabled=false).

@@ -5,7 +5,9 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "nol": "node nol.js",
-    "nol:dry": "node nol.js --dry-run --limit 2"
+    "nol:dry": "node nol.js --dry-run --limit 2",
+    "ticketlink": "node ticketlink.js",
+    "ticketlink:dry": "node ticketlink.js --dry-run"
   },
   "dependencies": {}
 }
