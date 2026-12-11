@@ -5,6 +5,11 @@ on:
     # UTC 00:00 / 12:00 = KST 09:00 / 21:00 (GitHub 스케줄은 수 분~수십 분 늦을 수 있음)
     - cron: "0 0,12 * * *"
   workflow_dispatch:
+    inputs:
+      ticketlink_sample:
+        description: "티켓링크: 저장된 표본 1페이지(docs/samples)로 적재 (이미 오픈돼 목록에서 빠진 공지 보충용)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # keepalive 빈 커밋용
@@ -40,7 +45,12 @@ jobs:
         id: ticketlink
         continue-on-error: true
         working-directory: collector
-        run: node ticketlink.js
+        run: |
+          if [ "${{ inputs.ticketlink_sample }}" = "true" ]; then
+            node ticketlink.js --cache ../docs/samples --pages 1
+          else
+            node ticketlink.js
+          fi
 
       - name: Report collector failures
         if: steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure'

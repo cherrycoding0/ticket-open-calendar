@@ -249,7 +249,8 @@ async function loadExistingShows(d) {
 }
 
 // 판정: merge(확실) / candidate(애매, 따로 넣고 표시) / new
-//  merge: 공연장·첫 공연일 일치 & 제목 유사도≥0.45, 또는 첫 회차 날짜+시각 일치 & 제목 유사도≥0.85(공연장 표기가 달라도)
+//  merge: 공연장·첫 공연일 일치 & 제목 유사도≥0.45, 또는 첫 회차 날짜+시각 일치 & 제목 유사도≥0.85(공연장 표기가 달라도),
+//         또는 한쪽 회차가 시간 미정이면 날짜 일치 & 제목 유사도≥0.85
 function matchShow(rec, existing) {
   const v = normVenue(rec.show.venue), t = normTitle(rec.show.title);
   let best = null;
@@ -260,8 +261,9 @@ function matchShow(rec, existing) {
     const dateMatch = !!(rec.first_date && e.first_date && rec.first_date === e.first_date);
     const timeMatch = !!(rec.first_at && e.first_at && new Date(rec.first_at).getTime() === e.first_at);
     const sim = dice(t, normTitle(e.title));
+    const oneSideDateOnly = !rec.first_at || !e.first_at; // 한쪽 회차가 시간 미정이면 날짜 일치로 본다
     let verdict = "new";
-    if ((venueMatch && dateMatch && sim >= 0.45) || (timeMatch && sim >= 0.85)) verdict = "merge";
+    if ((venueMatch && dateMatch && sim >= 0.45) || (timeMatch && sim >= 0.85) || (oneSideDateOnly && dateMatch && sim >= 0.85)) verdict = "merge";
     else if ((venueMatch && dateMatch) || (dateMatch && sim >= 0.6) || (venueMatch && sim >= 0.6)) verdict = "candidate";
     if (verdict === "new") continue;
     const score = (venueMatch ? 1 : 0) + (dateMatch ? 1 : 0) + (timeMatch ? 0.5 : 0) + sim;
@@ -303,8 +305,8 @@ async function cancelRuleFor(d, showId) {
 }
 
 // DB 쓰기.
-//  - product_url로 이미 아는 공연: 다시 수집 (티켓링크만 걸린 공연이면 회차·취소 마감도 갱신, 다른 예매처와 합쳐진 공연이면 오픈 일정만)
-//  - merge 판정: 기존 공연에 show_links + 티켓링크 오픈 일정만 추가 (회차·공연장·제목은 기존 것 유지)
+//  - product_url로 이미 아는 공연: 다시 수집 (티켓링크만 걸린 공연=own, 다른 예매처와 합쳐진 공연=merged)
+//  - merge 판정: 기존 공연에 show_links + 티켓링크 일정(오픈, 예매처별 취소 마감) 추가. 공연장·제목은 기존 것 유지, 시간 미정 회차만 채움
 //  - 그 외: 공연 생성
 //  locked 행, source가 collected/computed가 아닌 행(admin 수정)은 덮어쓰지 않는다. schedules 키에 vendor_id를 넣어 NOL 행과 섞이지 않게 한다.
 async function writeRecords(d, rec, match) {
@@ -326,20 +328,33 @@ async function writeRecords(d, rec, match) {
     await d.insert("show_links", { ...rec.link, show_id: showId });
   }
 
-  // 회차: 자기 공연일 때만 upsert. 합쳐진 공연은 기존 회차에 시각으로 대응만 시킨다
-  const dateIds = new Map();
-  if (mode === "own" && rec.show_dates.length) {
-    const rows = await d.upsert("show_dates", rec.show_dates.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
-    for (const r of rows) dateIds.set(new Date(r.starts_at).getTime(), r.id);
+  // 회차. own: (show_id, starts_at) upsert. merged: 기존 회차에 대응시키고, 기존 회차가 시간 미정이면 티켓링크 시각으로 채운다(time_source=ticketlink).
+  //  date_only=false인 기존 행(원본 시각 또는 admin 입력)은 건드리지 않는다. 기존에 없는 날짜는 추가한다.
+  const dateIds = new Map(); // key: epoch ms 또는 KST 날짜
+  const remember = (r) => { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); };
+  const current = await d.select("show_dates", `select=id,starts_at,date_only&show_id=eq.${showId}`);
+  for (const r of current) remember(r);
+  const toUpsert = [];
+  for (const x of rec.show_dates) {
+    const sameDay = current.find((r) => kstDate(r.starts_at) === kstDate(x.starts_at));
+    if (!sameDay) { toUpsert.push(mode === "own" ? x : { ...x, time_source: VENDOR }); continue; }
+    if (sameDay.date_only && !x.date_only && mode === "merged") {
+      await d.update("show_dates", `id=eq.${sameDay.id}`, { starts_at: x.starts_at, date_only: false, time_source: VENDOR });
+      sameDay.starts_at = x.starts_at; sameDay.date_only = false; remember(sameDay);
+    } else if (mode === "own" && !x.date_only && !current.some((r) => new Date(r.starts_at).getTime() === new Date(x.starts_at).getTime())) toUpsert.push(x);
   }
-  const wanted = mode === "own" ? rec.schedules : rec.schedules.filter((s) => s.kind !== "cancel_deadline");
+  if (toUpsert.length) {
+    const rows = await d.upsert("show_dates", toUpsert.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
+    for (const r of rows) remember(r);
+  }
+  const wanted = rec.schedules; // 취소 마감은 예매처별로 따로 둔다(합쳐진 공연도)
 
   const existing = await d.select("schedules", `select=id,kind,label,show_date_id,starts_at,source,locked,rule_key,vendor_id&show_id=eq.${showId}&vendor_id=eq.${VENDOR}`);
   const keyOf = (s) => `${s.kind}|${s.kind === "cancel_deadline" ? "" : s.label ?? ""}|${s.show_date_id ?? ""}|${s.rule_key ?? ""}`;
   const byKey = new Map(existing.map((s) => [keyOf(s), s]));
   let inserted = 0, updated = 0, skipped = 0;
   for (const s of wanted) {
-    const showDateId = s.for_show_date ? dateIds.get(new Date(s.for_show_date).getTime()) ?? null : null;
+    const showDateId = s.for_show_date ? dateIds.get(new Date(s.for_show_date).getTime()) ?? dateIds.get(kstDate(s.for_show_date)) ?? null : null;
     if (s.kind === "cancel_deadline" && !showDateId) { skipped++; continue; }
     const row = { show_id: showId, vendor_id: VENDOR, kind: s.kind, starts_at: s.starts_at, label: s.label, source: s.source, rule_key: s.rule_key ?? null, show_date_id: showDateId };
     const ex = byKey.get(keyOf(row));

@@ -28,7 +28,9 @@ window.DetailView = (() => {
     if (!show) { root.innerHTML = `<p class="muted">공연을 찾을 수 없습니다.</p>`; return; }
     const genre = show.genre === "fanmeeting" ? "팬미팅" : "콘서트";
     const links = show.show_links || [];
-    const cancelByDate = new Map(items.filter((i) => i.kind === "cancel_deadline" && i.showDateId).map((i) => [i.showDateId, i]));
+    // 회차별 취소 마감: 예매처마다 따로 (같은 회차에 NOL·티켓링크 둘 다 있을 수 있음)
+    const cancelByDate = new Map();
+    for (const i of items.filter((i) => i.kind === "cancel_deadline" && i.showDateId)) cancelByDate.set(i.showDateId, [...(cancelByDate.get(i.showDateId) || []), i]);
     const dates = items.filter((i) => i.kind === "show_date").sort((a, b) => a.at - b.at);
     const firstLink = links[0]?.product_url;
 
@@ -59,7 +61,7 @@ window.DetailView = (() => {
       li.innerHTML = `<span class="row-main"></span><span class="row-sub"></span>`;
       li.querySelector(".row-main").textContent = `${fmtDay(d.dateKey)} ${d.time}`;
       const sub = li.querySelector(".row-sub");
-      if (c) sub.textContent = `취소 마감 ${fmtDay(c.dateKey)} ${c.time}`;
+      if (c) sub.textContent = c.map((x) => `취소 마감 ${fmtDay(x.dateKey)} ${x.time} · ${x.vendorName || ""}`.trim()).join("  /  ");
       else { sub.innerHTML = `<span class="warn">취소 마감 확인 필요</span> `; if (firstLink) sub.insertAdjacentHTML("beforeend", `<a class="link" target="_blank" rel="noopener"></a>`), (sub.querySelector("a").href = firstLink, sub.querySelector("a").textContent = "예매 페이지에서 확인"); }
       ul.appendChild(li);
     }
@@ -70,7 +72,7 @@ window.DetailView = (() => {
       const li = document.createElement("li");
       li.className = "row" + (isPast(it) ? " past-text" : "");
       li.innerHTML = `<span class="kind-tag kind-${it.kind}${isPast(it) ? " past" : ""}"></span><span class="row-main"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
-      li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
+      li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kind === "cancel_deadline" && it.vendorName ? `취소 마감 · ${it.vendorName}` : it.kindLabel;
       li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)} ${it.time}${it.kind === "cancel_deadline" && it.label ? ` · ${it.label}` : ""}`;
       li.querySelector(".gcal").href = gcalUrl(it, show);
       il.appendChild(li);

@@ -75,50 +75,50 @@
   {
     "notice": {
       "vendor_id": "ticketlink",
-      "vendor_notice_id": "66741",
-      "title": "[단독판매] 2026 KIM JAE WON WORLD TOUR FANMEETING 티켓오픈 안내",
-      "notice_url": "https://www.ticketlink.co.kr/help/notice/66741",
-      "badge": "단독판매",
-      "posted_at": "2026-12-08",
-      "open_at": "2026-12-10T20:00:00+09:00",
+      "vendor_notice_id": "66755",
+      "title": "2027 변진섭 전국투어 콘서트 변천사 시즌 2.7 : 타임머신-이천 티켓오픈 안내",
+      "notice_url": "https://www.ticketlink.co.kr/help/notice/66755",
+      "badge": null,
+      "posted_at": "2026-12-10",
+      "open_at": "2026-12-11T10:00:00+09:00",
       "parse_status": "ok",
       "parse_error": null
     },
     "show": {
-      "title": "2026 KIM JAE WON WORLD TOUR FANMEETING",
-      "venue": "광운대학교 동해문화예술관 대극장",
-      "genre": "fanmeeting"
+      "title": "2027 변진섭 전국투어 콘서트 변천사 시즌 2.7 : 타임머신-이천",
+      "venue": "이천아트홀",
+      "genre": "concert"
     },
     "link": {
       "vendor_id": "ticketlink",
-      "vendor_product_id": "67545",
-      "product_url": "https://www.ticketlink.co.kr/product/67545",
-      "notice_url": "https://www.ticketlink.co.kr/help/notice/66741"
+      "vendor_product_id": "67623",
+      "product_url": "https://www.ticketlink.co.kr/product/67623",
+      "notice_url": "https://www.ticketlink.co.kr/help/notice/66755"
     },
     "show_dates": [
       {
-        "starts_at": "2026-12-30T18:00:00+09:00",
+        "starts_at": "2027-05-01T17:00:00+09:00",
         "date_only": false
       }
     ],
     "schedules": [
       {
         "kind": "general",
-        "starts_at": "2026-12-10T20:00:00+09:00",
+        "starts_at": "2026-12-11T10:00:00+09:00",
         "label": null,
         "source": "collected"
       },
       {
         "kind": "cancel_deadline",
-        "starts_at": "2026-12-29T17:00:00+09:00",
-        "label": "취소 마감 (화 17:00)",
+        "starts_at": "2027-04-30T17:00:00+09:00",
+        "label": "취소 마감 (금 17:00)",
         "source": "computed",
         "rule_key": "cancel_deadline",
-        "for_show_date": "2026-12-30T18:00:00+09:00"
+        "for_show_date": "2027-05-01T17:00:00+09:00"
       }
     ],
-    "first_date": "2026-12-30",
-    "first_at": "2026-12-30T18:00:00+09:00",
+    "first_date": "2027-05-01",
+    "first_at": "2027-05-01T17:00:00+09:00",
     "match": {
       "verdict": "new"
     }
@@ -132,8 +132,8 @@
       "badge": null,
       "posted_at": "2026-12-10",
       "open_at": "2026-12-11T10:00:00+09:00",
-      "parse_status": "needs_review",
-      "parse_error": "합치기 후보: 2027 변진섭 전국투어 콘서트 변천사 시즌 2.7 : 타임머신-천안 (5d91e230-f9c8-4e59-a002-cb6eca1d94af)"
+      "parse_status": "ok",
+      "parse_error": null
     },
     "show": {
       "title": "2027 변진섭 전국투어 콘서트 변천사 시즌 2.7 : 타임머신-천안",
@@ -171,7 +171,7 @@
     "first_date": "2027-03-06",
     "first_at": "2027-03-06T17:00:00+09:00",
     "match": {
-      "verdict": "candidate",
+      "verdict": "merge",
       "existing": {
         "id": "5d91e230-f9c8-4e59-a002-cb6eca1d94af",
         "title": "2027 변진섭 전국투어 콘서트 변천사 시즌 2.7 : 타임머신-천안",

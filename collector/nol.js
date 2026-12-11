@@ -258,19 +258,23 @@ async function writeRecords(d, rec) {
     showId = s.id;
     await d.insert("show_links", { ...rec.link, show_id: showId });
   }
-  // 회차: (show_id, starts_at) 기준 upsert
-  const dateIds = new Map();
-  if (rec.show_dates.length) {
-    const rows = await d.upsert("show_dates", rec.show_dates.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
-    for (const r of rows) dateIds.set(new Date(r.starts_at).getTime(), r.id);
+  // 회차: (show_id, starts_at) 기준 upsert. 시각 미정(date_only) 회차는 같은 날짜 행이 이미 있으면(다른 예매처 시각으로 채워진 것 포함) 그 행을 쓴다
+  const kstDate = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+  const dateIds = new Map(); // key: epoch ms 또는 KST 날짜
+  const current = await d.select("show_dates", `select=id,starts_at,date_only&show_id=eq.${showId}`);
+  for (const r of current) { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); }
+  const toUpsert = rec.show_dates.filter((x) => !(x.date_only && dateIds.has(kstDate(x.starts_at))));
+  if (toUpsert.length) {
+    const rows = await d.upsert("show_dates", toUpsert.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
+    for (const r of rows) { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); }
   }
-  // 일정: 기존 행과 대조. locked 또는 source가 collected/computed가 아닌 행(=admin 수정)은 건드리지 않음
-  const existing = await d.select("schedules", `select=id,kind,label,show_date_id,starts_at,source,locked,rule_key&show_id=eq.${showId}`);
+  // 일정: 이 예매처 행만 대조(다른 예매처의 취소 마감과 섞이지 않게). locked 또는 source가 collected/computed가 아닌 행(=admin 수정)은 건드리지 않음
+  const existing = await d.select("schedules", `select=id,kind,label,show_date_id,starts_at,source,locked,rule_key&show_id=eq.${showId}&vendor_id=eq.${VENDOR}`);
   const keyOf = (s) => `${s.kind}|${s.label ?? ""}|${s.show_date_id ?? ""}|${s.rule_key ?? ""}`;
   const byKey = new Map(existing.map((s) => [keyOf(s), s]));
   let inserted = 0, updated = 0, skipped = 0;
   for (const s of rec.schedules) {
-    const row = { show_id: showId, vendor_id: VENDOR, kind: s.kind, starts_at: s.starts_at, label: s.label, source: s.source, rule_key: s.rule_key ?? null, show_date_id: s.for_show_date ? dateIds.get(new Date(s.for_show_date).getTime()) ?? null : null };
+    const row = { show_id: showId, vendor_id: VENDOR, kind: s.kind, starts_at: s.starts_at, label: s.label, source: s.source, rule_key: s.rule_key ?? null, show_date_id: s.for_show_date ? dateIds.get(new Date(s.for_show_date).getTime()) ?? dateIds.get(kstDate(s.for_show_date)) ?? null : null };
     const k = s.kind === "cancel_deadline" ? `${s.kind}||${row.show_date_id ?? ""}|${row.rule_key}` : keyOf(row);
     const ex = byKey.get(k) || (s.kind === "cancel_deadline" ? existing.find((e) => e.kind === "cancel_deadline" && e.show_date_id === row.show_date_id) : null);
     if (!ex) { await d.insert("schedules", row); inserted++; continue; }

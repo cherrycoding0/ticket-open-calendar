@@ -57,7 +57,8 @@ window.Data = (() => {
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,
       // 칩 1줄째: "시각 + 종류" (선예매는 라벨로 구분)
-      line1: (x.date_only ? "시간 미정" : timeStr(at)) + " " + (x.kind === "presale" && x.label ? x.label : KIND_LABEL[x.kind]),
+      // 취소 마감은 예매처마다 따로 풀리므로 라벨에 예매처 이름을 붙인다
+      line1: (x.date_only ? "시간 미정" : timeStr(at)) + " " + (x.kind === "presale" && x.label ? x.label : KIND_LABEL[x.kind]) + (x.kind === "cancel_deadline" && x.vendor_id ? ` · ${vendorName[x.vendor_id] || x.vendor_id}` : ""),
     };
   }
 
