@@ -146,11 +146,11 @@
 - 표본(dry-run, 캐시) 취소 마감: 손태진 성남 2/20(토)17:00→2/19(금)17:00, 2/21(일)15:00→2/20(토)17:00; 변진섭 천안 3/6(토)17:00→3/5(금)17:00; KIM JAE WON 12/30(수)→12/29(화)17:00. 연휴 점검: 설(2/6~9) 안·다음날(2/10) 공연 → 2/5(금)17:00, 3/1(월) 공휴일·3/2 → 2/26(금)17:00.
 
 ## B1단계: admin 로그인, 관심 공연, 취소표 지점 (2026-12-11 코드 완료, Supabase 설정 대기)
-- 상세 이동 안 되던 원인: 브라우저가 옛 app.js 캐시. index.html의 script/css에 버전 쿼리(?v=…) 추가로 해결. 앞으로 js/css 바꾸면 index.html의 v= 값을 올린다.
+- 상세 이동 안 되던 원인: 사용자가 연 것은 로컬 복제본(Documents\ticket-open-calendar, 127.0.0.1:8790)이고 그 복제본이 c3e283f(상세 화면 이전)에 멈춰 있었음 → git pull로 맞춤. 배포 사이트는 캘린더 칩·리스트 카드·임박한 일정 실제 클릭 모두 정상. 로컬로 볼 때는 먼저 git pull. 추가로 브라우저 캐시 대비 index.html의 script/css에 버전 쿼리(?v=…) 추가로 해결. 앞으로 js/css 바꾸면 index.html의 v= 값을 올린다.
 - web/js/auth.js: Supabase Auth 이메일(비밀번호 또는 메일 링크). 권한은 db.rpc('tk_is_admin')로 묻고 Auth.isAdmin()에 보관. 로그인 UI는 하단 "관리자" 작은 링크 → 폼 토글.
 - 관심 공연: shows.is_favorite. 상세 "★ 관심 공연" 토글(admin에게만 보임, 저장은 supabase-js update → RLS tk_is_admin). 캘린더 상단 "★ 관심 공연만" 필터(#fav-filter). 관심 공연은 제목 앞 ★(data.js mk의 title, item.fav).
 - 취소표 지점(refund_point): DB 저장 없음. Data.build()가 관심 공연에만 refund_rules(enabled, 공연별 show_id 덮어쓰기 우선)로 계산. 공연에 링크된 예매처 중 vendors.active인 것만(멜론 제외). base show_date → 회차마다 날짜만, base general_open → 그 예매처 일반예매 오픈 기준(time_of_day 있으면 그 시각, date_only면 날짜만, 둘 다 없으면 오픈 시각). general_open_plus_7d는 가장 이른 회차 10일 전보다 이를 때만. 같은 날·같은 규칙·같은 회차 지점은 한 칩으로 합치고 예매처 이름 나열. 종류 칩/필터 "취소표 지점"(#D9F2EC/#0F5A4A) 다시 켬. 상세에 지점 목록 + 구글 캘린더 링크.
 - 관심 토글 뒤 Data.rebuild(data)로 items 재계산(원본은 data.raw).
-- Supabase 설정 필요(사용자): Authentication → URL Configuration → Site URL = https://cherrycoding0.github.io/ticket-open-calendar/ , Redirect URLs에 https://cherrycoding0.github.io/ticket-open-calendar/** 추가. Authentication → Users → Add user(이메일+비밀번호, Auto Confirm). 그 뒤 supabase/admin_user.sql(이메일 바꿔서) 실행해 admin_users에 등록.
+- Supabase 설정 필요(사용자): Authentication → URL Configuration → Redirect URLs에 https://cherrycoding0.github.io/ticket-open-calendar/** 추가만 한다. Site URL은 바꾸지 않는다(같은 프로젝트를 쓰는 방명록의 인증 메일이 그 값을 쓰기 때문). 대신 메일 링크 호출에 emailRedirectTo=config.js의 SITE_URL을 명시한다(허용 목록에 있으면 그 주소로 돌아옴). 비밀번호 로그인은 redirect가 없어 설정 무관. Authentication → Users → Add user(이메일+비밀번호, Auto Confirm). 그 뒤 supabase/admin_user.sql(이메일 바꿔서) 실행해 admin_users에 등록.
 - 검증(DB 기준, 손태진 성남 관심 가정): 2/21 회차 지점 = 2/11 관람 10일 전, 2/14 7일 전, 2/18 3일 전(NOL·티켓링크 합침). 그 외 12/11 00:00 오픈 당일 자정(둘 다), 12/11 미입금분(NOL), 12/17 19:00 오픈+7일(티켓링크).
 - B2 이후는 사용자가 따로 보낼 때까지 시작하지 않는다.
