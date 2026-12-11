@@ -61,12 +61,13 @@ jobs:
 
       - name: Collect Melon ticket-open notices
         id: melon
+        if: false  # GitHub 러너(해외 IP)는 멜론이 HTTP 423으로 막음 → Edge Function 시험 결과 나올 때까지 끔
         continue-on-error: true
         working-directory: collector
         run: node melon.js
 
       - name: Report collector failures
-        if: steps.requests.outcome == 'failure' || steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure' || steps.melon.outcome == 'failure'
+        if: steps.requests.outcome == 'failure' || steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure' 
         run: |
           echo "requests: ${{ steps.requests.outcome }}, nol: ${{ steps.nol.outcome }}, ticketlink: ${{ steps.ticketlink.outcome }}, melon: ${{ steps.melon.outcome }}"
           exit 1
