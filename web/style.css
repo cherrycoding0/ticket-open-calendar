@@ -174,6 +174,19 @@ button, input, select { font: inherit; }
 .refund-group.done.collapsed > h4::before { content: "▸"; }
 .refund-group.done:not(.collapsed) > h4 { margin-bottom: 4px; }
 .refund-group.collapsed > ul { display: none; }
+/* 맨 아래 "지난 일정 · N건" 상자 */
+.past-box { background: var(--past-bg); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; margin-top: 12px; }
+.past-box > .past-box-head { display: flex; align-items: center; min-height: 44px; margin: 0; cursor: pointer; color: var(--past-fg); font-size: 13px; }
+.past-box > .past-box-head::before { content: "▾"; margin-right: 6px; font-size: 11px; }
+.past-box.collapsed > .past-box-head::before { content: "▸"; }
+.past-box.collapsed > .past-box-body { display: none; }
+.past-box-body { padding-bottom: 12px; }
+.past-box .refund-group, .past-box .cancel-card, .past-box .past-group { background: transparent; border: 1px solid #dcdcd6; border-radius: 8px; padding: 6px 10px; }
+.past-box .refund-group > h4, .past-box .cc-head { color: var(--past-fg); }
+.past-box { padding: 0 10px; }
+.past-box .past-group .item-head { font-size: 13px; font-weight: 700; color: var(--past-fg); margin: 0 0 4px; list-style: none; }
+.past-box .past-group .plain { gap: 4px; }
+.past-box .row-main { flex: 1 1 0; white-space: normal; overflow: visible; text-overflow: clip; }
 /* 링크 버튼: 글자 세로 가운데 */
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 #detail-links .btn { min-height: 44px; padding-top: 0; padding-bottom: 0; }

@@ -90,6 +90,11 @@ window.DetailView = (() => {
       const g = li.querySelector(".gcal"); if (g) { g.removeAttribute("href"); g.setAttribute("aria-disabled", "true"); g.classList.add("disabled"); }
       li.querySelector(".kind-tag:not(.genre)")?.classList.add("past");
     }
+    // 지난 일정 정리(오늘·지금 기준, 렌더할 때마다 다시 계산): 일부만 지난 묶음은 지난 줄을 묶음 맨 아래로,
+    // 모두 지난 묶음은 화면 맨 아래 "지난 일정" 접힌 상자로 옮긴다
+    const pastLast = (list) => [...list.filter((i) => !isPast(i)), ...list.filter((i) => isPast(i))];
+    const pastBlocks = []; // { node, count }
+    const toPastBox = (node, count) => pastBlocks.push({ node, count });
 
     root.innerHTML = `
       <button class="btn back" id="detail-back">‹ 뒤로</button>
@@ -140,16 +145,11 @@ window.DetailView = (() => {
       const h = g.querySelector("h4");
       const name = titles[0] === "예매 오픈 기준" ? titles[0] : `${titles.join(", ")} 회차`;
       // 안의 지점이 모두 지났으면: 회색 박스, 제목 "· 종료", 기본 접힘(제목 눌러 펼침)
+      // 안의 지점이 모두 지났으면 아래 "지난 일정" 상자로
       const done = list.every(isPast);
-      h.textContent = done ? `${name} · 종료` : name;
-      if (done) {
-        g.classList.add("done", "collapsed");
-        h.setAttribute("role", "button"); h.tabIndex = 0; h.setAttribute("aria-expanded", "false");
-        const tog = () => { const c = g.classList.toggle("collapsed"); h.setAttribute("aria-expanded", String(!c)); };
-        h.onclick = tog; h.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } };
-      }
+      h.textContent = name;
       const gl = g.querySelector("ul");
-      for (const it of list) {
+      for (const it of pastLast(list)) {
         const li = document.createElement("li");
         li.className = "row";
         li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"><span class="nw d-date"></span>${isPast(it) ? END : ""}${vTag(it.vendorName)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
@@ -160,7 +160,7 @@ window.DetailView = (() => {
         else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
         gl.appendChild(li);
       }
-      rl.appendChild(g);
+      if (done) toPastBox(g, list.length); else rl.appendChild(g);
     }
     root.querySelector(".pinned").textContent = show.pinned_count != null ? `♥ ${show.pinned_count.toLocaleString()}명 찜` : "";
     // 회차 딥링크 머리: "1/22 (금) 19:00 회차 · NOL 티켓 기준", 전체 회차 보기, 이 회차 .ics(취소표 지점 + 취소 마감 + 공연일), 링크 복사
@@ -189,7 +189,7 @@ window.DetailView = (() => {
     // 회차 + 취소 마감: 1줄 [공연일] 일시, 2줄 취소 마감 · 링크 복사 · 캘린더(넓으면 한 줄)
     const ul = root.querySelector("#detail-dates");
     if (!dates.length) ul.innerHTML = `<li class="muted">회차 정보 없음</li>`;
-    for (const d of dates) {
+    for (const d of pastLast(dates)) {
       const li = document.createElement("li");
       li.className = "row date-row";
       const c = cancelByDate.get(d.showDateId);
@@ -217,8 +217,9 @@ window.DetailView = (() => {
     const il = root.querySelector("#detail-items");
     const SECTIONS = [["취소 마감", ["cancel_deadline"]], ["예매", ["presale", "general"]]]; // 공연일은 위 회차 목록에(중복 제거)
     for (const [head, kinds] of SECTIONS) {
-      const part = items.filter((it) => kinds.includes(it.kind)).sort((a, b) => a.at - b.at);
+      const part = pastLast(items.filter((it) => kinds.includes(it.kind)).sort((a, b) => a.at - b.at));
       if (!part.length) continue;
+      const allPast = part.every(isPast);
       if (kinds[0] === "cancel_deadline") {
         const card = document.createElement("li"); card.className = "cancel-card";
         card.innerHTML = `<h4 class="cc-head"><svg class="alarm" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4.2l2.6 1.6M4.5 5.5l3-2.5M19.5 5.5l-3-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>취소 마감</span></h4><ul class="plain"></ul>`;
@@ -237,10 +238,14 @@ window.DetailView = (() => {
           if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
           cl.appendChild(li);
         }
-        il.appendChild(card);
+        if (allPast) toPastBox(card, part.length); else il.appendChild(card);
         continue;
       }
-      const h = document.createElement("li"); h.className = "item-head"; h.textContent = head; il.appendChild(h);
+      // 예매 묶음: 모두 지났으면 소제목+줄을 한 덩어리로 묶어 아래 상자로
+      const box = allPast ? document.createElement("li") : null;
+      const target = allPast ? document.createElement("ul") : il;
+      if (box) { box.className = "past-group"; target.className = "plain"; }
+      const h = document.createElement("li"); h.className = "item-head"; h.textContent = head; target.appendChild(h);
       for (const it of part) {
         const li = document.createElement("li");
         li.className = "row";
@@ -251,10 +256,26 @@ window.DetailView = (() => {
         if (isPast(it)) markPast(li);
         else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
         if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
-        il.appendChild(li);
+        target.appendChild(li);
       }
+      if (box) { box.appendChild(target); toPastBox(box, part.length); }
     }
     if (isAdmin && admin) AdminUI.addItemForm(il, show, dates, admin);
+
+    // "지난 일정 · N건" 상자: 회색, 기본 접힘, 제목 눌러 펼침. 화면 맨 아래
+    if (pastBlocks.length) {
+      const n = pastBlocks.reduce((s, b) => s + b.count, 0);
+      const sec = document.createElement("section"); sec.className = "detail-sec past-box collapsed";
+      sec.innerHTML = `<h3 class="past-box-head" role="button" tabindex="0" aria-expanded="false"></h3><ul class="plain past-box-body"></ul>`;
+      const hd = sec.querySelector("h3"); hd.textContent = `지난 일정 · ${n}건`;
+      const tog = () => { const c = sec.classList.toggle("collapsed"); hd.setAttribute("aria-expanded", String(!c)); };
+      hd.onclick = tog; hd.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } };
+      const body = sec.querySelector("ul");
+      for (const b of pastBlocks) body.appendChild(b.node);
+      root.appendChild(sec);
+      if (!il.querySelector(".row, .cancel-card")) il.insertAdjacentHTML("afterbegin", `<li class="muted small">남은 일정 없음 (지난 일정은 맨 아래)</li>`);
+      if (show.is_favorite && refunds.length && !rl.children.length) rl.innerHTML = `<li class="muted small">남은 지점 없음 (지난 지점은 맨 아래)</li>`;
+    }
 
     // 체크한 일정 → .ics (로그인 불필요)
     const icsBtn = root.querySelector("#ics-btn"), pickAll = root.querySelector("#pick-all");
