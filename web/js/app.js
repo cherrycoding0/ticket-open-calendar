@@ -6,7 +6,7 @@
   const state = {
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
-    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, favOnly: false, // 기본: 찜 PINNED_MIN명 이상만
+    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, favOnly: false, showHidden: false, // 기본: 찜 PINNED_MIN명 이상만
     data: null, selectedDay: todayKey, // 모바일 점 캘린더에서 고른 날짜(기본 오늘)
   };
   const compact = () => window.matchMedia("(max-width: 767px)").matches;
@@ -37,6 +37,8 @@
     pin.onclick = () => { state.pinnedOnly = !state.pinnedOnly; pin.classList.toggle("on", state.pinnedOnly); render(); };
     const fav = $("#fav-filter");
     fav.onclick = () => { state.favOnly = !state.favOnly; fav.classList.toggle("on", state.favOnly); render(); };
+    const hid = $("#hidden-filter"); // admin만 보임: 숨긴 공연을 "(숨김)" 표시로 포함
+    hid.onclick = () => { state.showHidden = !state.showHidden; hid.classList.toggle("on", state.showHidden); state.data = Data.rebuild(state.data, { showHidden: state.showHidden }); render(); };
   }
 
   // ---- 관심 공연 토글(admin만, RLS가 tk_is_admin()으로 막는다) ----
@@ -65,6 +67,7 @@
     $("#login-state").classList.toggle("hidden", !u);
     $("#login-who").textContent = u ? `${u.email}${Auth.isAdmin() ? " (admin)" : " (admin 아님: 관심 표시 불가)"}` : "";
     $("#admin-link").classList.toggle("hidden", !Auth.isAdmin());
+    $("#hidden-filter").classList.toggle("hidden", !Auth.isAdmin());
     $("#login-link").textContent = u ? (Auth.isAdmin() ? "admin" : "로그인됨") : "관리자";
   }
 
@@ -100,7 +103,7 @@
   function openShow(showId) { location.hash = `#/show/${showId}`; }
   const detailId = () => (location.hash.match(/^#\/show\/([^/?]+)/) || [])[1] || null;
   const isAdminRoute = () => location.hash.startsWith("#/admin");
-  async function reload() { state.data = await Data.load(); render(); }
+  async function reload() { state.data = await Data.load(); if (state.showHidden) state.data = Data.rebuild(state.data, { showHidden: true }); render(); }
   // admin 편집용 컨텍스트(쓰기는 RLS tk_is_admin이 막는다)
   const adminCtx = () => ({ db: Data.client(), reload, vendorName: state.data.vendorName, shows: state.data.shows, userId: Auth.user()?.id || null });
 

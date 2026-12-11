@@ -35,18 +35,23 @@ window.Data = (() => {
       db.from("refund_rules").select("vendor_id,show_id,rule_key,enabled,base,offset_days,time_of_day,date_only,label,sort_order").eq("enabled", true),
     ]);
     if (e1) throw e1; if (e2) throw e2; if (e3) throw e3;
-    return build({ shows, vendors, rules: rules || [] });
+    // 숨긴 공연(shows.hidden, 11차 SQL). 컬럼이 아직 없으면 조회가 실패하므로 숨김 없음으로 본다
+    const { data: hid } = await db.from("shows").select("id").eq("hidden", true);
+    const hiddenIds = new Set((hid || []).map((h) => h.id));
+    for (const s of shows) s.hidden = hiddenIds.has(s.id);
+    return build({ shows, vendors, rules: rules || [], showHidden: false });
   }
 
   // 원본 → 화면용 데이터. 관심 토글 뒤에는 rebuild(data)로 다시 만든다
   function build(raw) {
-    const { shows, vendors, rules } = raw;
+    const { shows, vendors, rules, showHidden } = raw;
     const vendorName = Object.fromEntries(vendors.map((v) => [v.id, v.name]));
     const vendorActive = Object.fromEntries(vendors.map((v) => [v.id, v.active !== false]));
 
     // 캘린더 항목: 일정 + 공연일(회차) + (관심 공연만) 취소표 지점
     const items = [];
     for (const s of shows) {
+      if (s.hidden && !showHidden) continue; // 숨긴 공연은 항목을 만들지 않는다(상세는 shows로 열 수 있음)
       const vendorIds = [...new Set(s.show_links.map((l) => l.vendor_id))];
       for (const d of s.show_dates) {
         items.push(mk(s, { id: "d:" + d.id, kind: "show_date", starts_at: d.starts_at, date_only: d.date_only, label: d.label, vendor_id: vendorIds[0] || null, show_date_id: d.id }, vendorName));
@@ -60,7 +65,7 @@ window.Data = (() => {
     items.sort((a, b) => a.at - b.at || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
     return { raw, shows, items, vendors, vendorName };
   }
-  const rebuild = (data) => build(data.raw);
+  const rebuild = (data, opts = {}) => build({ ...data.raw, ...opts });
 
   // KST 날짜 키에 일수 더하기 → 'YYYY-MM-DD'
   function addDays(key, n) { const d = new Date(key + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -111,7 +116,7 @@ window.Data = (() => {
   function mk(show, x, vendorName) {
     const at = new Date(x.starts_at);
     return {
-      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.is_favorite ? "★ " : "") + (show.title || `(제목 없음) ${show.venue || ""}`.trim()), fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
+      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.hidden ? "(숨김) " : "") + (show.is_favorite ? "★ " : "") + (show.title || `(제목 없음) ${show.venue || ""}`.trim()), fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
       at, dateKey: dateKey(at), time: x.date_only ? "시간 미정" : timeStr(at), dateOnly: !!x.date_only,
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,

@@ -3,7 +3,7 @@
 window.AdminUI = (() => {
   const KINDS = [["presale", "선예매"], ["general", "일반예매"], ["cancel_deadline", "취소 마감"]];
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const fail = (e) => alert("저장 실패: " + (e.message || e) + (/locked|url_requests|merge_decisions/.test(e.message || "") ? "\n(7차 SQL 20261211000002_admin_edit.sql 실행이 필요할 수 있습니다)" : ""));
+  const fail = (e) => alert("저장 실패: " + (e.message || e) + (/locked|url_requests|merge_decisions/.test(e.message || "") ? "\n(7차 SQL 20261211000002_admin_edit.sql 실행이 필요할 수 있습니다)" : /hidden/.test(e.message || "") ? "\n(11차 SQL 20261211000006_hidden.sql 실행이 필요합니다)" : ""));
   const kstDate = (iso) => Data.dateKey(new Date(iso));
   const fmt = (iso, dateOnly) => dateOnly ? kstDate(iso) : Data.kstLocal(new Date(iso)).replace("T", " ");
 
@@ -41,6 +41,18 @@ window.AdminUI = (() => {
         ctx.reload();
       };
       head.appendChild(f);
+    };
+    head.appendChild(b);
+  }
+
+  // ---------- 상세: 숨기기 / 다시 보이기 (shows.hidden) ----------
+  function hideToggle(head, show, ctx) {
+    const b = el("button", "btn small", show.hidden ? "다시 보이기" : "숨기기"); b.type = "button";
+    b.onclick = async () => {
+      if (!show.hidden && !confirm("이 공연을 캘린더·리스트·임박한 일정에서 숨길까요? (admin은 '숨긴 공연 보기'로 다시 찾을 수 있음)")) return;
+      const { error } = await ctx.db.from("shows").update({ hidden: !show.hidden }).eq("id", show.id);
+      if (error) return fail(error);
+      ctx.reload();
     };
     head.appendChild(b);
   }
@@ -200,5 +212,5 @@ window.AdminUI = (() => {
     }
   }
 
-  return { titleEditor, dateRow, itemRow, addItemForm, renderPage, classify };
+  return { titleEditor, hideToggle, dateRow, itemRow, addItemForm, renderPage, classify };
 })();
