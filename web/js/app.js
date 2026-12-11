@@ -6,7 +6,7 @@
   const state = {
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
-    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, favOnly: false, showHidden: false, // 기본: 찜 PINNED_MIN명 이상만
+    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, favOnly: true, showHidden: false, // 기본: 찜 PINNED_MIN명 이상만
     data: null, selectedDay: todayKey, // 모바일 점 캘린더에서 고른 날짜(기본 오늘)
   };
   const compact = () => window.matchMedia("(max-width: 767px)").matches;
@@ -36,6 +36,7 @@
     pin.classList.toggle("on", state.pinnedOnly);
     pin.onclick = () => { state.pinnedOnly = !state.pinnedOnly; pin.classList.toggle("on", state.pinnedOnly); render(); };
     const fav = $("#fav-filter");
+    fav.classList.toggle("on", state.favOnly); // 기본: 관심 공연만 켜짐
     fav.onclick = () => { state.favOnly = !state.favOnly; fav.classList.toggle("on", state.favOnly); render(); };
     const hid = $("#hidden-filter"); // admin만 보임: 숨긴 공연을 "(숨김)" 표시로 포함
     hid.onclick = () => { state.showHidden = !state.showHidden; hid.classList.toggle("on", state.showHidden); state.data = Data.rebuild(state.data, { showHidden: state.showHidden }); render(); };
