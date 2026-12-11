@@ -192,7 +192,9 @@ function buildRecords(n, cancelRule) {
   let { title, badge } = cleanTitle(n.title);
   const text = htmlToText(n.content);
   if (!title) { // 제목에 공연명이 없으면 본문의 "공연명:" 또는 "티켓오픈 안내입니다" 바로 윗줄
-    const fromBody = (text.match(/공연명\s*[:：]\s*(.+)/) || [])[1] || (text.match(/\n[ \t\u200b]*([^\n]*\S)[ \t\u200b]*\n[ \t\u200b]*티켓\s*오픈\s*안내입니다/) || [])[1];
+    // 순서: "공연명: X" → 같은 줄 "<X> 티켓오픈 안내입니다" → 윗줄 "X\n티켓오픈 안내입니다"
+    const sameLine = (text.match(/^[ \t\u200b]*(.+?)[ \t\u200b]*티켓\s*오픈\s*안내\s*입니다/m) || [])[1];
+    const fromBody = (text.match(/공연명\s*[:：]\s*(.+)/) || [])[1] || (sameLine && sameLine.replace(/^[<〈《「]|[>〉》」]$/g, "").trim()) || (text.match(/\n[ \t\u200b]*([^\n]*\S)[ \t\u200b]*\n[ \t\u200b]*티켓\s*오픈\s*안내입니다/) || [])[1];
     // 보조 규칙: 빈 줄·인사말·"티켓"/"안내" 줄을 뺀 첫 줄
     const firstLine = fromBody ? null : text.split("\n").map((l) => l.replace(/\u200b/g, "").trim()).find((l) => l && !/안녕하세요|티켓링크|티켓\s*오픈|안내|^[\[\-■●▶]/.test(l));
     const picked = fromBody || firstLine;
