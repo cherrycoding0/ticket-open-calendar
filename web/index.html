@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>티켓 일정</title>
-  <link rel="stylesheet" href="style.css?v=20261211a" />
+  <link rel="stylesheet" href="style.css?v=20261211b" />
 </head>
 <body>
   <header class="topbar">
@@ -28,6 +28,7 @@
         <option value="">예매처 전체</option>
       </select>
       <button id="pinned-filter" class="chip-toggle" type="button" aria-pressed="false">찜 1,000명 이상</button>
+      <button id="fav-filter" class="chip-toggle fav" type="button">★ 관심 공연만</button>
       <span id="status" class="status"></span>
     </div>
   </header>
@@ -46,13 +47,27 @@
     <section id="list" class="list hidden" aria-label="날짜순 리스트"></section>
     <section id="detail" class="detail hidden" aria-label="공연 상세"></section>
   </main>
+  <footer class="foot">
+    <a href="#" id="login-link" class="muted small">관리자</a>
+    <div id="login-box" class="login-box hidden">
+      <div id="login-form">
+        <input id="login-email" type="email" placeholder="이메일" autocomplete="username" />
+        <input id="login-pw" type="password" placeholder="비밀번호" autocomplete="current-password" />
+        <button id="login-pw-btn" class="btn small" type="button">로그인</button>
+        <button id="login-otp-btn" class="btn small" type="button">메일 링크로 로그인</button>
+      </div>
+      <div id="login-state" class="hidden"><span id="login-who" class="small"></span> <button id="logout-btn" class="btn small" type="button">로그아웃</button></div>
+      <div id="login-msg" class="small muted"></div>
+    </div>
+  </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
-  <script src="config.js?v=20261211a"></script>
-  <script src="js/data.js?v=20261211a"></script>
-  <script src="js/calendar.js?v=20261211a"></script>
-  <script src="js/list.js?v=20261211a"></script>
-  <script src="js/detail.js?v=20261211a"></script>
-  <script src="js/app.js?v=20261211a"></script>
+  <script src="config.js?v=20261211b"></script>
+  <script src="js/data.js?v=20261211b"></script>
+  <script src="js/auth.js?v=20261211b"></script>
+  <script src="js/calendar.js?v=20261211b"></script>
+  <script src="js/list.js?v=20261211b"></script>
+  <script src="js/detail.js?v=20261211b"></script>
+  <script src="js/app.js?v=20261211b"></script>
 </body>
 </html>

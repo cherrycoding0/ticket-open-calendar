@@ -144,3 +144,13 @@
 - collect.yml: 이름 collect, NOL → 티켓링크 순서, 둘 다 continue-on-error, 하나라도 실패하면 마지막 단계에서 잡 실패 처리. keepalive는 always().
 - 5차 마이그레이션 supabase/migrations/20261211000000_ticketlink_rules.sql(사용자 실행 필요, 새 테이블·컬럼 없음): vendors.ticketlink active; 티켓링크 refund_rules 6행(cancel_deadline 전일 17:00, general_open_midnight, general_open_plus_7d(관람 10일 전보다 이를 때만 — 계산기 구현 시 적용), before_show_10d/7d/3d); 멜론 4행(general_open_plus_7d 켬, before_show_10d/7d/3d; 취소 마감 없음). 취소표 지점(refund_point) 계산 자체는 아직 어느 수집기도 안 한다(A단계 범위 밖).
 - 표본(dry-run, 캐시) 취소 마감: 손태진 성남 2/20(토)17:00→2/19(금)17:00, 2/21(일)15:00→2/20(토)17:00; 변진섭 천안 3/6(토)17:00→3/5(금)17:00; KIM JAE WON 12/30(수)→12/29(화)17:00. 연휴 점검: 설(2/6~9) 안·다음날(2/10) 공연 → 2/5(금)17:00, 3/1(월) 공휴일·3/2 → 2/26(금)17:00.
+
+## B1단계: admin 로그인, 관심 공연, 취소표 지점 (2026-12-11 코드 완료, Supabase 설정 대기)
+- 상세 이동 안 되던 원인: 브라우저가 옛 app.js 캐시. index.html의 script/css에 버전 쿼리(?v=…) 추가로 해결. 앞으로 js/css 바꾸면 index.html의 v= 값을 올린다.
+- web/js/auth.js: Supabase Auth 이메일(비밀번호 또는 메일 링크). 권한은 db.rpc('tk_is_admin')로 묻고 Auth.isAdmin()에 보관. 로그인 UI는 하단 "관리자" 작은 링크 → 폼 토글.
+- 관심 공연: shows.is_favorite. 상세 "★ 관심 공연" 토글(admin에게만 보임, 저장은 supabase-js update → RLS tk_is_admin). 캘린더 상단 "★ 관심 공연만" 필터(#fav-filter). 관심 공연은 제목 앞 ★(data.js mk의 title, item.fav).
+- 취소표 지점(refund_point): DB 저장 없음. Data.build()가 관심 공연에만 refund_rules(enabled, 공연별 show_id 덮어쓰기 우선)로 계산. 공연에 링크된 예매처 중 vendors.active인 것만(멜론 제외). base show_date → 회차마다 날짜만, base general_open → 그 예매처 일반예매 오픈 기준(time_of_day 있으면 그 시각, date_only면 날짜만, 둘 다 없으면 오픈 시각). general_open_plus_7d는 가장 이른 회차 10일 전보다 이를 때만. 같은 날·같은 규칙·같은 회차 지점은 한 칩으로 합치고 예매처 이름 나열. 종류 칩/필터 "취소표 지점"(#D9F2EC/#0F5A4A) 다시 켬. 상세에 지점 목록 + 구글 캘린더 링크.
+- 관심 토글 뒤 Data.rebuild(data)로 items 재계산(원본은 data.raw).
+- Supabase 설정 필요(사용자): Authentication → URL Configuration → Site URL = https://cherrycoding0.github.io/ticket-open-calendar/ , Redirect URLs에 https://cherrycoding0.github.io/ticket-open-calendar/** 추가. Authentication → Users → Add user(이메일+비밀번호, Auto Confirm). 그 뒤 supabase/admin_user.sql(이메일 바꿔서) 실행해 admin_users에 등록.
+- 검증(DB 기준, 손태진 성남 관심 가정): 2/21 회차 지점 = 2/11 관람 10일 전, 2/14 7일 전, 2/18 3일 전(NOL·티켓링크 합침). 그 외 12/11 00:00 오픈 당일 자정(둘 다), 12/11 미입금분(NOL), 12/17 19:00 오픈+7일(티켓링크).
+- B2 이후는 사용자가 따로 보낼 때까지 시작하지 않는다.

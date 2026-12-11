@@ -5,7 +5,7 @@ window.DetailView = (() => {
 
   // 구글 캘린더 "일정 만들기" 링크 (로그인 연동 없음). 시간 미정은 종일 일정
   function gcalUrl(it, show) {
-    const text = `[${it.kind === "presale" && it.label ? it.label : it.kindLabel}] ${show.title}`;
+    const text = `[${it.kind === "presale" && it.label ? it.label : it.kind === "refund_point" ? `취소표 지점 · ${it.label}` : it.kindLabel}] ${show.title}`;
     let dates;
     if (it.dateOnly) {
       const d = it.dateKey.replace(/-/g, "");
@@ -24,8 +24,10 @@ window.DetailView = (() => {
 
   const fmtDay = (dateKey) => { const d = new Date(dateKey + "T00:00:00Z"); return `${d.getUTCFullYear()}.${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())} (${WD[d.getUTCDay()]})`; };
 
-  function render(root, { show, items, vendorName, isPast }) {
+  function render(root, { show, items, vendorName, isPast, isAdmin, onToggleFavorite }) {
     if (!show) { root.innerHTML = `<p class="muted">공연을 찾을 수 없습니다.</p>`; return; }
+    const refunds = items.filter((i) => i.kind === "refund_point");
+    items = items.filter((i) => i.kind !== "refund_point");
     const genre = show.genre === "fanmeeting" ? "팬미팅" : "콘서트";
     const links = show.show_links || [];
     // 회차별 취소 마감: 예매처마다 따로 (같은 회차에 NOL·티켓링크 둘 다 있을 수 있음)
@@ -38,15 +40,39 @@ window.DetailView = (() => {
       <button class="btn back" id="detail-back">‹ 뒤로</button>
       <header class="detail-head">
         <span class="kind-tag genre"></span> <span class="pinned muted small"></span>
+        <button class="btn small fav-toggle hidden" id="fav-toggle" type="button"></button>
         <h2 class="detail-title"></h2>
         <p class="detail-venue muted"></p>
       </header>
       <section class="detail-sec"><h3>회차</h3><ul class="plain" id="detail-dates"></ul></section>
       <section class="detail-sec"><h3>일정</h3><ul class="plain" id="detail-items"></ul></section>
+      <section class="detail-sec" id="detail-refunds-sec"><h3>취소표 지점 <span class="muted small">(관심 공연만, 예매처 규칙으로 계산)</span></h3><ul class="plain" id="detail-refunds"></ul></section>
       <section class="detail-sec"><h3>예매처</h3><ul class="plain" id="detail-links"></ul>
         <p class="muted small" id="detail-collected"></p></section>`;
     root.querySelector(".genre").textContent = genre;
-    root.querySelector(".detail-title").textContent = show.title;
+    root.querySelector(".detail-title").textContent = (show.is_favorite ? "★ " : "") + show.title;
+    // 관심 토글: admin만. 저장은 app.js(onToggleFavorite)
+    const fav = root.querySelector("#fav-toggle");
+    if (isAdmin && onToggleFavorite) {
+      fav.classList.remove("hidden");
+      fav.textContent = show.is_favorite ? "★ 관심 공연" : "☆ 관심 공연으로";
+      fav.classList.toggle("on", !!show.is_favorite);
+      fav.onclick = () => onToggleFavorite(show);
+    }
+    // 취소표 지점 목록
+    const rl = root.querySelector("#detail-refunds");
+    if (!show.is_favorite) rl.innerHTML = `<li class="muted small">관심 공연으로 표시하면 예매처 규칙으로 계산한 지점이 보입니다.</li>`;
+    else if (!refunds.length) rl.innerHTML = `<li class="muted small">계산할 규칙이나 오픈 일시가 없습니다.</li>`;
+    for (const it of refunds) {
+      const li = document.createElement("li");
+      li.className = "row" + (isPast(it) ? " past-text" : "");
+      li.innerHTML = `<span class="kind-tag kind-refund_point"></span><span class="row-main"></span><span class="row-sub"></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더에 추가</a>`;
+      li.querySelector(".kind-tag").textContent = it.label;
+      li.querySelector(".row-main").textContent = `${fmtDay(it.dateKey)}${it.dateOnly ? "" : " " + it.time}`;
+      li.querySelector(".row-sub").textContent = it.vendorName;
+      li.querySelector(".gcal").href = gcalUrl(it, show);
+      rl.appendChild(li);
+    }
     root.querySelector(".pinned").textContent = show.pinned_count != null ? `♥ ${show.pinned_count.toLocaleString()}명 찜` : "";
     root.querySelector(".detail-venue").textContent = show.venue || "공연장 미정";
     root.querySelector("#detail-back").onclick = () => (history.length > 1 ? history.back() : (location.hash = ""));

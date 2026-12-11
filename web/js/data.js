@@ -1,8 +1,8 @@
 // 데이터 로드와 정규화. 모든 시각은 KST로 표시한다.
 window.Data = (() => {
-  const KIND_LABEL = { presale: "선예매", general: "일반예매", cancel_deadline: "취소 마감", show_date: "공연일", refund_point: "취소표" };
-  // 취소표 지점(refund_point)은 관심 공연 기능이 생기기 전까지 화면에 내지 않는다
-  const KIND_ORDER = ["presale", "general", "cancel_deadline", "show_date"];
+  const KIND_LABEL = { presale: "선예매", general: "일반예매", cancel_deadline: "취소 마감", show_date: "공연일", refund_point: "취소표 지점" };
+  // 취소표 지점(refund_point)은 DB에 없고, 관심 공연에 한해 화면에서 refund_rules로 계산한다(refundPoints)
+  const KIND_ORDER = ["presale", "general", "cancel_deadline", "show_date", "refund_point"];
   const TZ = "Asia/Seoul";
 
   let client = null;
@@ -23,17 +23,25 @@ window.Data = (() => {
 
   async function load() {
     const db = sb();
-    const [{ data: shows, error: e1 }, { data: vendors, error: e2 }] = await Promise.all([
+    const [{ data: shows, error: e1 }, { data: vendors, error: e2 }, { data: rules, error: e3 }] = await Promise.all([
       db.from("shows").select("id,title,venue,genre,is_favorite,last_collected_at,merged_into_id,pinned_count,pinned_count_at," +
         "show_dates(id,starts_at,date_only,label)," +
         "schedules(id,kind,starts_at,date_only,label,source,vendor_id,show_date_id)," +
         "show_links(vendor_id,product_url,notice_url)").is("merged_into_id", null),
-      db.from("vendors").select("id,name"),
+      db.from("vendors").select("id,name,active"),
+      db.from("refund_rules").select("vendor_id,show_id,rule_key,enabled,base,offset_days,time_of_day,date_only,label,sort_order").eq("enabled", true),
     ]);
-    if (e1) throw e1; if (e2) throw e2;
-    const vendorName = Object.fromEntries(vendors.map((v) => [v.id, v.name]));
+    if (e1) throw e1; if (e2) throw e2; if (e3) throw e3;
+    return build({ shows, vendors, rules: rules || [] });
+  }
 
-    // 캘린더 항목: 일정 + 공연일(회차)
+  // 원본 → 화면용 데이터. 관심 토글 뒤에는 rebuild(data)로 다시 만든다
+  function build(raw) {
+    const { shows, vendors, rules } = raw;
+    const vendorName = Object.fromEntries(vendors.map((v) => [v.id, v.name]));
+    const vendorActive = Object.fromEntries(vendors.map((v) => [v.id, v.active !== false]));
+
+    // 캘린더 항목: 일정 + 공연일(회차) + (관심 공연만) 취소표 지점
     const items = [];
     for (const s of shows) {
       const vendorIds = [...new Set(s.show_links.map((l) => l.vendor_id))];
@@ -41,18 +49,65 @@ window.Data = (() => {
         items.push(mk(s, { id: "d:" + d.id, kind: "show_date", starts_at: d.starts_at, date_only: d.date_only, label: d.label, vendor_id: vendorIds[0] || null, show_date_id: d.id }, vendorName));
       }
       for (const x of s.schedules) {
-        if (!KIND_ORDER.includes(x.kind)) continue;
+        if (!KIND_ORDER.includes(x.kind) || x.kind === "refund_point") continue;
         items.push(mk(s, { ...x, vendor_id: x.vendor_id || vendorIds[0] || null }, vendorName));
       }
+      if (s.is_favorite) items.push(...refundPoints(s, rules, vendorName, vendorActive));
     }
     items.sort((a, b) => a.at - b.at || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
-    return { shows, items, vendors, vendorName };
+    return { raw, shows, items, vendors, vendorName };
+  }
+  const rebuild = (data) => build(data.raw);
+
+  // KST 날짜 키에 일수 더하기 → 'YYYY-MM-DD'
+  function addDays(key, n) { const d = new Date(key + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  const kstIso = (key, hhmm) => `${key}T${hhmm || "00:00"}:00+09:00`;
+
+  // 취소표 지점: 공연에 링크된 예매처마다 그 예매처 규칙(공연별 덮어쓰기 우선)을 회차/오픈 일시에 적용.
+  //  - base show_date: 회차마다 날짜만(수수료 구간 경계).  base general_open: 그 예매처 일반예매 오픈 기준(시각 규칙 있으면 그 시각, date_only면 날짜만, 아니면 오픈 시각 유지)
+  //  - general_open_plus_7d는 (오픈+7일) < (가장 이른 회차 10일 전)일 때만.  비활성 예매처(멜론)는 계산하지 않는다.
+  //  - 같은 날 같은 종류(rule_key, 시각) 지점이 여러 예매처에서 나오면 한 칩으로 합치고 예매처 이름을 나열한다.
+  function refundPoints(s, rules, vendorName, vendorActive) {
+    const out = new Map();
+    const vendorIds = [...new Set(s.show_links.map((l) => l.vendor_id))].filter((v) => vendorActive[v]);
+    const dates = s.show_dates.map((d) => ({ ...d, key: dateKey(new Date(d.starts_at)) })).sort((a, b) => a.key.localeCompare(b.key));
+    const earliest = dates[0]?.key || null;
+    for (const v of vendorIds) {
+      const mine = rules.filter((r) => r.vendor_id === v && r.base !== "cancel_deadline" && r.rule_key !== "cancel_deadline");
+      const byKey = new Map();
+      for (const r of mine) { if (r.show_id === s.id) byKey.set(r.rule_key, r); else if (!r.show_id && !byKey.has(r.rule_key)) byKey.set(r.rule_key, r); }
+      const general = s.schedules.find((x) => x.kind === "general" && x.vendor_id === v) || s.schedules.find((x) => x.kind === "general");
+      for (const r of byKey.values()) {
+        const points = [];
+        if (r.base === "show_date") {
+          for (const d of dates) points.push({ key: addDays(d.key, r.offset_days), dateOnly: true, showDateId: d.id });
+        } else if (r.base === "general_open" && general?.starts_at) {
+          const openAt = new Date(general.starts_at);
+          const key = addDays(dateKey(openAt), r.offset_days);
+          if (r.rule_key === "general_open_plus_7d" && (!earliest || key >= addDays(earliest, -10))) continue; // 관람 10일 전 이내면 관람일 기준 수수료가 우선
+          if (r.time_of_day) points.push({ key, hhmm: r.time_of_day.slice(0, 5), dateOnly: false });
+          else if (r.date_only) points.push({ key, dateOnly: true });
+          else points.push({ key, hhmm: timeStr(openAt), dateOnly: false });
+        }
+        for (const p of points) {
+          const k = `${r.rule_key}|${p.key}|${p.dateOnly ? "" : p.hhmm}|${p.showDateId || ""}`;
+          if (out.has(k)) { out.get(k).vendors.push(v); continue; }
+          out.set(k, { rule: r, p, vendors: [v] });
+        }
+      }
+    }
+    return [...out.entries()].map(([k, { rule, p, vendors }]) => {
+      const it = mk(s, { id: "r:" + s.id + ":" + k, kind: "refund_point", starts_at: p.dateOnly ? kstIso(p.key) : kstIso(p.key, p.hhmm), date_only: p.dateOnly, label: rule.label, vendor_id: vendors[0], show_date_id: p.showDateId || null }, vendorName);
+      it.vendorName = vendors.map((v) => vendorName[v] || v).join(", ");
+      it.line1 = (p.dateOnly ? "" : p.hhmm + " ") + rule.label;
+      return it;
+    });
   }
 
   function mk(show, x, vendorName) {
     const at = new Date(x.starts_at);
     return {
-      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: show.title, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
+      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.is_favorite ? "★ " : "") + show.title, fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
       at, dateKey: dateKey(at), time: x.date_only ? "시간 미정" : timeStr(at), dateOnly: !!x.date_only,
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,
@@ -62,5 +117,5 @@ window.Data = (() => {
     };
   }
 
-  return { load, KIND_LABEL, KIND_ORDER, dateKey, timeStr, TZ };
+  return { load, rebuild, build, refundPoints, client: sb, KIND_LABEL, KIND_ORDER, dateKey, timeStr, TZ };
 })();

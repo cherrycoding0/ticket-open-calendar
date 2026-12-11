@@ -6,7 +6,7 @@
   const state = {
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
-    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, // 기본: 찜 PINNED_MIN명 이상만
+    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, favOnly: false, // 기본: 찜 PINNED_MIN명 이상만
     data: null,
   };
 
@@ -16,7 +16,7 @@
     const q = state.q.trim().toLowerCase();
     return state.data.items.filter((it) =>
       state.kinds.has(it.kind) && (!state.vendor || it.vendorId === state.vendor) && (!q || it.title.toLowerCase().includes(q))
-      && (!state.pinnedOnly || (it.pinned ?? 0) >= PINNED_MIN));
+      && (!state.pinnedOnly || (it.pinned ?? 0) >= PINNED_MIN) && (!state.favOnly || it.fav));
   }
 
   function renderKindFilters() {
@@ -34,6 +34,36 @@
     pin.textContent = `찜 ${PINNED_MIN.toLocaleString()}명 이상`;
     pin.classList.toggle("on", state.pinnedOnly);
     pin.onclick = () => { state.pinnedOnly = !state.pinnedOnly; pin.classList.toggle("on", state.pinnedOnly); render(); };
+    const fav = $("#fav-filter");
+    fav.onclick = () => { state.favOnly = !state.favOnly; fav.classList.toggle("on", state.favOnly); render(); };
+  }
+
+  // ---- 관심 공연 토글(admin만, RLS가 tk_is_admin()으로 막는다) ----
+  async function toggleFavorite(show) {
+    const next = !show.is_favorite;
+    const { error } = await Data.client().from("shows").update({ is_favorite: next }).eq("id", show.id);
+    if (error) { alert("저장 실패: " + error.message); return; }
+    show.is_favorite = next;
+    state.data = Data.rebuild(state.data);
+    render();
+  }
+
+  // ---- admin 로그인 UI(하단 작은 링크) ----
+  function bindLogin() {
+    const box = $("#login-box"), msg = $("#login-msg");
+    $("#login-link").onclick = (e) => { e.preventDefault(); box.classList.toggle("hidden"); refreshLogin(); };
+    const email = () => $("#login-email").value.trim();
+    $("#login-pw-btn").onclick = async () => { msg.textContent = "…"; const err = await Auth.signIn(email(), $("#login-pw").value); msg.textContent = err ? "실패: " + err : ""; };
+    $("#login-otp-btn").onclick = async () => { msg.textContent = "…"; const err = await Auth.signInOtp(email()); msg.textContent = err ? "실패: " + err : "메일의 링크를 열면 로그인됩니다."; };
+    $("#logout-btn").onclick = async () => { await Auth.signOut(); msg.textContent = ""; };
+    Auth.onChange(() => { refreshLogin(); if (state.data) render(); });
+  }
+  function refreshLogin() {
+    const u = Auth.user();
+    $("#login-form").classList.toggle("hidden", !!u);
+    $("#login-state").classList.toggle("hidden", !u);
+    $("#login-who").textContent = u ? `${u.email}${Auth.isAdmin() ? " (admin)" : " (admin 아님: 관심 표시 불가)"}` : "";
+    $("#login-link").textContent = u ? (Auth.isAdmin() ? "admin" : "로그인됨") : "관리자";
   }
 
   // 지난 일정 판정: 시각이 지났으면 과거. 시간 미정(날짜만)은 그 날이 지나야 과거
@@ -86,7 +116,7 @@
     else {
       const show = state.data.shows.find((s) => s.id === showId);
       // 상세는 필터와 무관하게 그 공연의 전체 일정을 보여준다
-      DetailView.render($("#detail"), { show, items: state.data.items.filter((i) => i.showId === showId), vendorName: state.data.vendorName, isPast });
+      DetailView.render($("#detail"), { show, items: state.data.items.filter((i) => i.showId === showId), vendorName: state.data.vendorName, isPast, isAdmin: Auth.isAdmin(), onToggleFavorite: toggleFavorite });
       window.scrollTo(0, 0);
     }
     if (view !== "detail") renderUpcoming(items);
@@ -107,6 +137,9 @@
     window.addEventListener("hashchange", () => { if (state.data) render(); });
     $("#status").textContent = "불러오는 중…";
     try {
+      bindLogin();
+      await Auth.init(Data.client());
+      refreshLogin();
       state.data = await Data.load();
       const last = state.data.shows.map((s) => s.last_collected_at).filter(Boolean).sort().pop();
       $("#status").textContent = `공연 ${state.data.shows.length}개 · 일정 ${state.data.items.length}건` + (last ? ` · 마지막 수집 ${new Date(last).toLocaleString("ko-KR", { timeZone: Data.TZ })}` : "");
