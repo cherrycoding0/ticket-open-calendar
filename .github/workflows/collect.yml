@@ -1,4 +1,4 @@
-name: collect-nol
+name: collect
 
 on:
   schedule:
@@ -10,13 +10,13 @@ permissions:
   contents: write   # keepalive 빈 커밋용
 
 concurrency:
-  group: collect-nol
+  group: collect
   cancel-in-progress: false
 
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
@@ -29,14 +29,29 @@ jobs:
         with:
           node-version: "20"
 
+      # 예매처별 단계. 한쪽이 실패해도 다른 쪽은 돈다(continue-on-error), 마지막에 실패 여부를 모아 잡 상태로 올린다.
       - name: Collect NOL ticket-open notices
+        id: nol
+        continue-on-error: true
         working-directory: collector
         run: node nol.js
+
+      - name: Collect Ticketlink ticket-open notices
+        id: ticketlink
+        continue-on-error: true
+        working-directory: collector
+        run: node ticketlink.js
+
+      - name: Report collector failures
+        if: steps.nol.outcome == 'failure' || steps.ticketlink.outcome == 'failure'
+        run: |
+          echo "nol: ${{ steps.nol.outcome }}, ticketlink: ${{ steps.ticketlink.outcome }}"
+          exit 1
 
       # 공개 저장소는 60일간 커밋이 없으면 스케줄 워크플로가 자동 비활성화됨.
       # 마지막 커밋이 50일 넘으면 빈 커밋을 올려 활동을 유지한다.
       - name: Keepalive (empty commit if last commit > 50 days)
-        if: github.event_name == 'schedule'
+        if: always() && github.event_name == 'schedule'
         run: |
           last=$(git log -1 --format=%ct)
           now=$(date +%s)

@@ -129,10 +129,14 @@
 - 먼저 할 쪽: 티켓링크. 목록 JSON 한 번에 공연장·상품 URL·장르·본문까지 와서 공지 상세 조회가 필요 없다(3페이지 × 1요청). 멜론은 목록(10건/페이지) + 공지 상세 + 상품 페이지 3단계이고 회차·취소 마감도 문장 파싱/미확인.
 - NOL과 합칠 기준: 공연장 이름(정규화: 공백·괄호 제거) + 첫 공연일(날짜) + 제목 유사도. 티켓링크 손태진·변진섭(이천/천안)은 NOL에도 있어 표본으로 쓸 수 있음(NOL "2027 손태진 … - 성남" 1회차 2027-02-20 vs 티켓링크 공연 기간 시작 2027-02-20, 공연장 성남아트센터 오페라하우스 동일).
 
-## 티켓링크 수집기 (collector/ticketlink.js, 2026-12-11, 1단계 dry-run까지)
+## 티켓링크 수집기 (collector/ticketlink.js, 2026-12-11, 2단계 코드 완료·실행 대기)
 - 목록 JSON 최대 3페이지(2초 간격), subCategoryId=14만, webExposureYn=N(국내 비노출)은 제외. globalWebExposureYn=Y는 "글로벌에도 노출"이라 제외하지 않음(CRAVITY 팬파티처럼 국내 공연). 공지 상세·상품 페이지 안 엶.
 - 파싱: 공연장=placeName, 상품 URL=/product/{productId}(없으면 공지 URL), 오픈 일시=ticketOpenDatetime → kind general(선예매 구분 없음). 회차=본문 "공연 기간"(범위면 날짜 전개, 31일 상한) + "공연 시간"(요일별 "토 17시 / 일 15시", 평일/주말, 여러 시각) → 못 풀면 date_only + needs_review. 취소 마감 없음(화면에 "확인 필요"). registerDatetime은 epoch ms.
-- 합치기(matchShow): 기존 공연(merged_into_id null, 티켓링크 링크 없는 것)과 공연장 정규화(공백·괄호 제거, 포함 관계 허용) + 첫 공연일 + 제목 bigram Dice. 공연장·날짜 일치 & sim≥0.45 → merge, 둘 중 하나 일치 + 보조 조건 → candidate(따로 넣고 vendor_notices.parse_error "합치기 후보: …"), 그 외 new.
+- 합치기(matchShow): 기존 공연(merged_into_id null, 티켓링크 링크 없는 것)과 공연장 정규화(공백·괄호 제거, 포함 관계 허용) + 첫 공연일 + 제목 bigram Dice. merge = (공연장·날짜 일치 & sim≥0.45) 또는 (첫 회차 날짜+시각 일치 & sim≥0.85, 공연장 달라도). candidate = 둘 중 하나 일치 + 보조 조건(따로 넣고 vendor_notices.parse_error "합치기 후보: …"). 그 외 new. NOL 회차가 date_only(시간 미정)면 시각 일치 규칙은 못 쓴다(변진섭 천안이 그 경우 → 후보 유지).
 - dry-run은 SUPABASE_URL + SUPABASE_ANON_KEY(publishable)로 읽기만 해서 판정. 표본 결과 docs/samples/ticketlink-dry-run.json: 손태진 성남 merge(공연장·날짜·제목 모두 일치), 변진섭 천안 candidate(제목·날짜 일치, 공연장 "천안 봉서홀" vs NOL "천안시청 봉서홀" 불일치), KIM JAE WON 팬미팅 new.
-- 미구현: writeRecords(2단계). 쓰기 때 schedules 키에 vendor_id를 넣어 NOL 일반예매 행을 덮어쓰지 않게 할 것. merge면 show_links + 티켓링크 general 일정만 추가.
-- 5차 마이그레이션 초안 supabase/migrations/20261211000000_ticketlink_rules.sql(미적용): vendors.ticketlink active, refund_rules 티켓링크 before_show_10d/7d/3d, 멜론 general_open_plus_7d(enabled=false).
+- 취소 마감(cancelDeadline): 관람일 1일 전 17:00, 요일 예외 없음. 연휴 예외 = 관람일이 "공휴일을 포함한 휴일 묶음(주말+공휴일 연속 구간)" 안이거나 그 다음날이면 묶음 시작일 1일 전 17:00. 평범한 주말은 묶음 아님. 공휴일 목록 없는 해·묶음 5일 초과면 비우고 needs_review. 공휴일은 collector/holidays.js(nol.js와 공유, 2026~2027). 규칙은 refund_rules(ticketlink, cancel_deadline, show_weekday null) → 공연별 show_id 행이 있으면 그것이 우선(cancelRuleFor).
+- writeRecords: product_url로 아는 공연이면 재수집(티켓링크만 걸린 공연=own: 회차·취소 마감 갱신, 합쳐진 공연=merged: 오픈 일정만). merge 판정이면 기존 공연에 show_links + 티켓링크 일반예매 일정만 추가(회차·취소 마감·제목·공연장은 기존 유지). 그 외 공연 생성. schedules는 vendor_id=ticketlink 행만 대조(NOL 행과 안 섞임), locked·admin 수정 행은 건너뜀. collect_runs는 vendor_id='ticketlink'로 기록.
+  - 제약 메모: schedules_computed_uniq가 (show_id, show_date_id, rule_key)라 합쳐진 공연의 같은 회차에 예매처별 취소 마감을 둘 다 둘 수 없다 → merged 공연은 티켓링크 취소 마감을 안 만든다. 필요해지면 인덱스에 vendor_id 추가.
+- collect.yml: 이름 collect, NOL → 티켓링크 순서, 둘 다 continue-on-error, 하나라도 실패하면 마지막 단계에서 잡 실패 처리. keepalive는 always().
+- 5차 마이그레이션 supabase/migrations/20261211000000_ticketlink_rules.sql(사용자 실행 필요, 새 테이블·컬럼 없음): vendors.ticketlink active; 티켓링크 refund_rules 6행(cancel_deadline 전일 17:00, general_open_midnight, general_open_plus_7d(관람 10일 전보다 이를 때만 — 계산기 구현 시 적용), before_show_10d/7d/3d); 멜론 4행(general_open_plus_7d 켬, before_show_10d/7d/3d; 취소 마감 없음). 취소표 지점(refund_point) 계산 자체는 아직 어느 수집기도 안 한다(A단계 범위 밖).
+- 표본(dry-run, 캐시) 취소 마감: 손태진 성남 2/20(토)17:00→2/19(금)17:00, 2/21(일)15:00→2/20(토)17:00; 변진섭 천안 3/6(토)17:00→3/5(금)17:00; KIM JAE WON 12/30(수)→12/29(화)17:00. 연휴 점검: 설(2/6~9) 안·다음날(2/10) 공연 → 2/5(금)17:00, 3/1(월) 공휴일·3/2 → 2/26(금)17:00.

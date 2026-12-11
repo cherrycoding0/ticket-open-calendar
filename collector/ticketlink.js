@@ -9,8 +9,11 @@
 // 환경변수(DB 모드): SUPABASE_URL, SUPABASE_SERVICE_KEY (GitHub Actions secrets에만 둔다)
 import fs from "node:fs";
 import path from "node:path";
+import { HOLIDAYS, HOLIDAY_YEARS } from "./holidays.js";
 
 const VENDOR = "ticketlink";
+// 취소 마감 기본값(refund_rules 티켓링크 cancel_deadline과 같다): 관람일 1일 전 17:00, 요일 예외 없음. 연휴 예외는 코드(cancelDeadline)에서.
+const DEFAULT_CANCEL_RULE = { enabled: true, offset_days: -1, time_of_day: "17:00" };
 const SITE = "https://www.ticketlink.co.kr";
 const LIST_URL = SITE + "/help/notice";
 const API_URL = (page) => `${SITE}/help/getNoticeList?page=${page}&noticeCategoryCode=TICKET_OPEN&title=&sortCode=OPEN_DATE`;
@@ -149,6 +152,31 @@ function parseShowDates(text, warnings) {
   return out;
 }
 
+// ---------- 취소 마감 ----------
+// 규칙: 관람일 1일 전 17:00, 요일 예외 없음(일요일 공연도 토 17:00).
+// 연휴 예외: 관람일이 "공휴일을 하나 이상 포함한 휴일 묶음"(주말+공휴일이 이어진 구간) 안이거나 그 다음날이면 묶음 시작일 1일 전 17:00.
+// 평범한 주말은 공휴일이 없으니 묶음이 아니다. 판단이 애매하면(공휴일 목록 없는 해, 묶음이 5일 초과) 비우고 사유를 돌려준다.
+const isOffDay = (d) => HOLIDAYS.has(d) || weekdayOf(d) === 0 || weekdayOf(d) === 6;
+function holidayBlockOf(d) {
+  if (!isOffDay(d)) return null;
+  let a = d, b = d;
+  while (isOffDay(addDays(a, -1))) a = addDays(a, -1);
+  while (isOffDay(addDays(b, 1))) b = addDays(b, 1);
+  let has = false, n = 0;
+  for (let x = a; x <= b; x = addDays(x, 1)) { n++; if (HOLIDAYS.has(x)) has = true; }
+  return has ? { start: a, end: b, days: n } : null;
+}
+function cancelDeadline(date, rule) {
+  if (!rule || !rule.enabled || !rule.time_of_day) return { at: null, why: "취소 마감 규칙 없음/비활성" };
+  if (!HOLIDAY_YEARS.has(date.slice(0, 4)) || !HOLIDAY_YEARS.has(addDays(date, -1).slice(0, 4))) return { at: null, why: `${date.slice(0, 4)}년 공휴일 목록 없음` };
+  const blk = holidayBlockOf(date) || holidayBlockOf(addDays(date, -1));
+  if (blk && blk.days > 5) return { at: null, why: `연휴 ${blk.start}~${blk.end} (${blk.days}일) 판단 애매` };
+  const base = blk ? blk.start : date;
+  const dl = addDays(base, rule.offset_days);
+  const hhmm = rule.time_of_day.slice(0, 5);
+  return { at: `${dl}T${hhmm}:00${KST}`, label: `취소 마감 (${WD[weekdayOf(dl)]} ${hhmm}${blk ? `, 연휴 ${blk.start}~${blk.end} 전` : ""})` };
+}
+
 // ---------- 공지 1건 → 레코드 ----------
 const clean = (s) => (s || "").replace(/<[^>]+>/g, "").replace(/​/g, "").replace(/\s+/g, " ").trim();
 function cleanTitle(raw) {
@@ -158,7 +186,7 @@ function cleanTitle(raw) {
   return { title: t, badge };
 }
 
-function buildRecords(n) {
+function buildRecords(n, cancelRule) {
   const warnings = [];
   const { title, badge } = cleanTitle(n.title);
   const text = htmlToText(n.content);
@@ -178,7 +206,12 @@ function buildRecords(n) {
 
   const showDates = parseShowDates(text, warnings);
   if (!showDates.length) warnings.push("회차 없음");
-  // 취소 마감: 규정 미확인 → 비워 둔다 (화면에서 "취소 마감 확인 필요")
+  // 취소 마감: 회차마다 계산(관람일 1일 전 17:00, 연휴 예외). 못 정하면 비우고 needs_review
+  for (const d of showDates) {
+    const c = cancelDeadline(d.date, cancelRule);
+    if (c.at) schedules.push({ kind: "cancel_deadline", starts_at: c.at, label: c.label, source: "computed", rule_key: "cancel_deadline", for_show_date: d.starts_at });
+    else warnings.push(`회차 ${d.date} 취소 마감 비움: ${c.why}`);
+  }
 
   const notice = {
     vendor_id: VENDOR, vendor_notice_id: String(n.noticeId), title: clean(n.title), notice_url: NOTICE_URL(n.noticeId),
@@ -186,7 +219,8 @@ function buildRecords(n) {
     parse_status: warnings.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null,
     raw: { ...n, content: undefined, contentEng: undefined, contentJa: undefined, contentZh: undefined, noticeList: undefined, body_text: text },
   };
-  return { notice, show, link, show_dates: showDates.map(({ date, ...x }) => x), schedules, first_date: showDates[0]?.date || null, warnings };
+  const first = showDates[0];
+  return { notice, show, link, show_dates: showDates.map(({ date, ...x }) => x), schedules, first_date: first?.date || null, first_at: first && !first.date_only ? first.starts_at : null, warnings };
 }
 
 // ---------- 같은 공연 합치기 ----------
@@ -203,14 +237,19 @@ const kstDate = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3).toISOStr
 
 // 기존 공연(합쳐지지 않은 것) 목록: id, title, venue, 첫 공연일, 예매처
 async function loadExistingShows(d) {
-  const rows = await d.select("shows", "select=id,title,venue,show_dates(starts_at),show_links(vendor_id)&merged_into_id=is.null");
-  return rows.map((s) => ({
-    id: s.id, title: s.title, venue: s.venue, vendors: (s.show_links || []).map((l) => l.vendor_id),
-    first_date: (s.show_dates || []).map((x) => kstDate(x.starts_at)).sort()[0] || null,
-  }));
+  const rows = await d.select("shows", "select=id,title,venue,show_dates(starts_at,date_only),show_links(vendor_id)&merged_into_id=is.null");
+  return rows.map((s) => {
+    const dates = (s.show_dates || []).slice().sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    return {
+      id: s.id, title: s.title, venue: s.venue, vendors: (s.show_links || []).map((l) => l.vendor_id),
+      first_date: dates[0] ? kstDate(dates[0].starts_at) : null,
+      first_at: dates[0] && !dates[0].date_only ? new Date(dates[0].starts_at).getTime() : null,
+    };
+  });
 }
 
 // 판정: merge(확실) / candidate(애매, 따로 넣고 표시) / new
+//  merge: 공연장·첫 공연일 일치 & 제목 유사도≥0.45, 또는 첫 회차 날짜+시각 일치 & 제목 유사도≥0.85(공연장 표기가 달라도)
 function matchShow(rec, existing) {
   const v = normVenue(rec.show.venue), t = normTitle(rec.show.title);
   let best = null;
@@ -219,13 +258,14 @@ function matchShow(rec, existing) {
     const ev = normVenue(e.venue);
     const venueMatch = !!(v && ev && (v === ev || v.includes(ev) || ev.includes(v)));
     const dateMatch = !!(rec.first_date && e.first_date && rec.first_date === e.first_date);
+    const timeMatch = !!(rec.first_at && e.first_at && new Date(rec.first_at).getTime() === e.first_at);
     const sim = dice(t, normTitle(e.title));
     let verdict = "new";
-    if (venueMatch && dateMatch && sim >= 0.45) verdict = "merge";
+    if ((venueMatch && dateMatch && sim >= 0.45) || (timeMatch && sim >= 0.85)) verdict = "merge";
     else if ((venueMatch && dateMatch) || (dateMatch && sim >= 0.6) || (venueMatch && sim >= 0.6)) verdict = "candidate";
     if (verdict === "new") continue;
-    const score = (venueMatch ? 1 : 0) + (dateMatch ? 1 : 0) + sim;
-    if (!best || score > best.score) best = { verdict, score, show: e, venueMatch, dateMatch, sim: +sim.toFixed(2) };
+    const score = (venueMatch ? 1 : 0) + (dateMatch ? 1 : 0) + (timeMatch ? 0.5 : 0) + sim;
+    if (!best || score > best.score) best = { verdict, score, show: e, venueMatch, dateMatch, timeMatch, sim: +sim.toFixed(2) };
   }
   return best || { verdict: "new" };
 }
@@ -253,9 +293,62 @@ function db(readOnly) {
   };
 }
 
-// DB 쓰기: 2단계에서 붙인다 (사용자 확인 후)
+// 취소 마감 규칙: 공연별 덮어쓰기(show_id) > 예매처 기본값(show_id null) > 코드 기본값
+async function cancelRuleFor(d, showId) {
+  if (!d) return DEFAULT_CANCEL_RULE;
+  const q = (cond) => d.select("refund_rules", `select=enabled,offset_days,time_of_day&vendor_id=eq.${VENDOR}&rule_key=eq.cancel_deadline&show_weekday=is.null&${cond}`);
+  if (showId) { const r = await q(`show_id=eq.${showId}`); if (r.length) return r[0]; }
+  const r = await q("show_id=is.null");
+  return r[0] || DEFAULT_CANCEL_RULE;
+}
+
+// DB 쓰기.
+//  - product_url로 이미 아는 공연: 다시 수집 (티켓링크만 걸린 공연이면 회차·취소 마감도 갱신, 다른 예매처와 합쳐진 공연이면 오픈 일정만)
+//  - merge 판정: 기존 공연에 show_links + 티켓링크 오픈 일정만 추가 (회차·공연장·제목은 기존 것 유지)
+//  - 그 외: 공연 생성
+//  locked 행, source가 collected/computed가 아닌 행(admin 수정)은 덮어쓰지 않는다. schedules 키에 vendor_id를 넣어 NOL 행과 섞이지 않게 한다.
 async function writeRecords(d, rec, match) {
-  throw new Error("DB 쓰기는 아직 구현 전 (dry-run으로 확인 후 2단계에서 추가)");
+  const now = new Date().toISOString();
+  const found = await d.select("show_links", `select=show_id,shows!inner(merged_into_id)&vendor_id=eq.${VENDOR}&product_url=eq.${encodeURIComponent(rec.link.product_url)}`);
+  let showId, mode;
+  if (found.length) {
+    showId = found[0].shows?.merged_into_id || found[0].show_id;
+    const links = await d.select("show_links", `select=vendor_id&show_id=eq.${showId}`);
+    mode = links.every((l) => l.vendor_id === VENDOR) ? "own" : "merged";
+    await d.update("shows", `id=eq.${showId}`, { last_collected_at: now });
+  } else if (match.verdict === "merge") {
+    showId = match.show.id; mode = "merged";
+    await d.insert("show_links", { ...rec.link, show_id: showId });
+    await d.update("shows", `id=eq.${showId}`, { last_collected_at: now });
+  } else {
+    const [s] = await d.insert("shows", { ...rec.show, last_collected_at: now });
+    showId = s.id; mode = "own";
+    await d.insert("show_links", { ...rec.link, show_id: showId });
+  }
+
+  // 회차: 자기 공연일 때만 upsert. 합쳐진 공연은 기존 회차에 시각으로 대응만 시킨다
+  const dateIds = new Map();
+  if (mode === "own" && rec.show_dates.length) {
+    const rows = await d.upsert("show_dates", rec.show_dates.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
+    for (const r of rows) dateIds.set(new Date(r.starts_at).getTime(), r.id);
+  }
+  const wanted = mode === "own" ? rec.schedules : rec.schedules.filter((s) => s.kind !== "cancel_deadline");
+
+  const existing = await d.select("schedules", `select=id,kind,label,show_date_id,starts_at,source,locked,rule_key,vendor_id&show_id=eq.${showId}&vendor_id=eq.${VENDOR}`);
+  const keyOf = (s) => `${s.kind}|${s.kind === "cancel_deadline" ? "" : s.label ?? ""}|${s.show_date_id ?? ""}|${s.rule_key ?? ""}`;
+  const byKey = new Map(existing.map((s) => [keyOf(s), s]));
+  let inserted = 0, updated = 0, skipped = 0;
+  for (const s of wanted) {
+    const showDateId = s.for_show_date ? dateIds.get(new Date(s.for_show_date).getTime()) ?? null : null;
+    if (s.kind === "cancel_deadline" && !showDateId) { skipped++; continue; }
+    const row = { show_id: showId, vendor_id: VENDOR, kind: s.kind, starts_at: s.starts_at, label: s.label, source: s.source, rule_key: s.rule_key ?? null, show_date_id: showDateId };
+    const ex = byKey.get(keyOf(row));
+    if (!ex) { await d.insert("schedules", row); inserted++; continue; }
+    if (ex.locked || !["collected", "computed"].includes(ex.source)) { skipped++; continue; }
+    if (new Date(ex.starts_at).getTime() !== new Date(s.starts_at).getTime() || ex.label !== s.label) { await d.update("schedules", `id=eq.${ex.id}`, { starts_at: s.starts_at, label: s.label }); updated++; }
+  }
+  await d.upsert("vendor_notices", { ...rec.notice, show_id: showId, detail_fetched_at: now }, "vendor_id,vendor_notice_id");
+  return `${mode} show ${showId} (+${inserted} ~${updated} skip ${skipped}) ${rec.notice.parse_status}`;
 }
 
 // ---------- main ----------
@@ -294,13 +387,20 @@ async function main() {
 
     // 4) 파싱 + 합치기 판정
     const existing = d ? await loadExistingShows(d) : [];
+    const defaultRule = await cancelRuleFor(d, null);
     const results = [];
     for (const n of fresh) {
-      const rec = buildRecords(n);
+      // 이미 아는 상품이면 그 공연의 덮어쓰기 규칙을 먼저 본다
+      let rule = defaultRule;
+      if (d && n.productId) {
+        const known = await d.select("show_links", `select=show_id&vendor_id=eq.${VENDOR}&product_url=eq.${encodeURIComponent(PRODUCT_URL(String(n.productId)))}`);
+        if (known.length) rule = await cancelRuleFor(d, known[0].show_id);
+      }
+      const rec = buildRecords(n, rule);
       const match = matchShow(rec, existing);
       if (match.verdict === "candidate") { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, `합치기 후보: ${match.show.title} (${match.show.id})`].filter(Boolean).join("; "); }
       if (!DRY) { const w = await writeRecords(d, rec, match); log(`저장 [${n.noticeId}] ${rec.show.title} → ${w}`); }
-      results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, titleSim: match.sim } });
+      results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, timeMatch: match.timeMatch, titleSim: match.sim } });
     }
     if (DRY) console.log(JSON.stringify(results.map(({ notice, warnings, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
     if (!DRY) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });
