@@ -24,17 +24,27 @@ window.Data = (() => {
   const kstLocal = (d) => `${dateKey(d)}T${timeStr(d)}`;
   const fromKstLocal = (v) => (v ? `${v.length === 10 ? v + "T00:00" : v}:00+09:00` : null);
 
+  const RULE_COLS = "vendor_id,show_id,rule_key,enabled,base,offset_days,time_of_day,date_only,label,sort_order";
+  // 수수료 문구: 규칙 값(fee_flat 원 / fee_pct %)에서 만든다. 값이 없으면 null
+  const feeText = (r) => (r && r.fee_flat != null ? `장당 ${Number(r.fee_flat).toLocaleString("ko-KR")}원` : r && r.fee_pct != null ? `티켓금액의 ${Number(r.fee_pct)}%` : null);
+  // 예매처 v·공연 s의 rule_key 수수료: 공연별 덮어쓰기(값 있는 것) 우선, 없으면 예매처 기본값
+  function feeOf(rules, v, showId, key) {
+    const mine = rules.filter((r) => r.vendor_id === v && r.rule_key === key && feeText(r));
+    return feeText(mine.find((r) => r.show_id === showId) || mine.find((r) => !r.show_id));
+  }
+
   async function load() {
     const db = sb();
-    const [{ data: shows, error: e1 }, { data: vendors, error: e2 }, { data: rules, error: e3 }] = await Promise.all([
+    let [{ data: shows, error: e1 }, { data: vendors, error: e2 }, { data: rules, error: e3 }] = await Promise.all([
       db.from("shows").select("id,title,venue,genre,is_favorite,last_collected_at,merged_into_id,pinned_count,pinned_count_at," +
         "show_dates(id,starts_at,date_only,label)," +
         "schedules(id,kind,starts_at,date_only,label,source,vendor_id,show_date_id)," +
         "show_links(vendor_id,product_url,notice_url)").is("merged_into_id", null),
       db.from("vendors").select("id,name,active,last_collected_at"),
-      db.from("refund_rules").select("vendor_id,show_id,rule_key,enabled,base,offset_days,time_of_day,date_only,label,sort_order").eq("enabled", true),
+      db.from("refund_rules").select(RULE_COLS + ",fee_flat,fee_pct").eq("enabled", true),
     ]);
-    if (e1) throw e1; if (e3) throw e3;
+    if (e1) throw e1;
+    if (e3) { const r = await db.from("refund_rules").select(RULE_COLS).eq("enabled", true); if (r.error) throw r.error; rules = r.data; } // 14차 SQL 전(fee_* 없음) → 수수료 괄호 없이
     let vendorsRows = vendors;
     if (e2) { const r = await db.from("vendors").select("id,name,active"); if (r.error) throw r.error; vendorsRows = r.data; } // 13차 SQL 전(last_collected_at 없음)
     // 숨긴 공연(shows.hidden, 11차 SQL). 컬럼이 아직 없으면 조회가 실패하므로 숨김 없음으로 본다
@@ -60,7 +70,9 @@ window.Data = (() => {
       }
       for (const x of s.schedules) {
         if (!KIND_ORDER.includes(x.kind) || x.kind === "refund_point") continue;
-        items.push(mk(s, { ...x, vendor_id: x.vendor_id || vendorIds[0] || null }, vendorName));
+        const it = mk(s, { ...x, vendor_id: x.vendor_id || vendorIds[0] || null }, vendorName);
+        if (x.kind === "cancel_deadline") it.fees = [{ vendor: it.vendorName, fee: feeOf(rules, it.vendorId, s.id, "cancel_deadline") }];
+        items.push(it);
       }
       if (s.is_favorite) items.push(...refundPoints(s, rules, vendorName, vendorActive));
     }
@@ -101,17 +113,18 @@ window.Data = (() => {
         }
         for (const p of points) {
           const k = `${r.rule_key}|${p.key}|${p.dateOnly ? "" : p.hhmm}|${p.showDateId || ""}`;
-          if (out.has(k)) { out.get(k).vendors.push(v); continue; }
-          out.set(k, { rule: r, p, vendors: [v] });
+          if (out.has(k)) { out.get(k).vendors.push(v); out.get(k).rules.push(r); continue; }
+          out.set(k, { rule: r, p, vendors: [v], rules: [r] });
         }
       }
     }
-    return [...out.entries()].map(([k, { rule, p, vendors }]) => {
+    return [...out.entries()].map(([k, { rule, p, vendors, rules: vr }]) => {
       const it = mk(s, { id: "r:" + s.id + ":" + k, kind: "refund_point", starts_at: p.dateOnly ? kstIso(p.key) : kstIso(p.key, p.hhmm), date_only: p.dateOnly, label: rule.label, vendor_id: vendors[0], show_date_id: p.showDateId || null }, vendorName);
       it.vendorName = vendors.map((v) => vendorName[v] || v).join(", ");
       it.time = p.dateOnly ? "" : p.hhmm; // 수수료 구간 지점은 날짜만 ("시간 미정" 문구 없음)
       it.line1 = (p.dateOnly ? "" : p.hhmm + " ") + rule.label;
       it.ruleKey = rule.rule_key; // 구글 캘린더 설명 문구용
+      it.fees = vendors.map((v, i) => ({ vendor: vendorName[v] || v, fee: feeText(vr[i]) || feeOf(rules, v, s.id, vr[i].rule_key) })); // 예매처별 수수료(공연별 덮어쓰기 반영)
       return it;
     });
   }
@@ -129,5 +142,13 @@ window.Data = (() => {
     };
   }
 
-  return { load, rebuild, build, refundPoints, client: sb, KIND_LABEL, KIND_ORDER, dateKey, timeStr, kstLocal, fromKstLocal, TZ };
+  // "(수수료 …)" 괄호 안 문구. 예매처마다 다르면 "NOL 티켓 수수료 A · 티켓링크 수수료 B". 값이 없으면 ""
+  function feeLabel(it) {
+    const f = (it.fees || []).filter((x) => x.fee);
+    if (!f.length) return "";
+    const same = new Set(f.map((x) => x.fee)).size === 1 && f.length === (it.fees || []).length;
+    return same ? `수수료 ${f[0].fee}` : f.map((x) => `${x.vendor} 수수료 ${x.fee}`).join(" · ");
+  }
+
+  return { load, rebuild, feeLabel, build, refundPoints, client: sb, KIND_LABEL, KIND_ORDER, dateKey, timeStr, kstLocal, fromKstLocal, TZ };
 })();

@@ -250,3 +250,14 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .admin-page .cand, .admin-page .req { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .admin-page .st-pending { color: #7A5A00; } .admin-page .st-done { color: #0F5A4A; } .admin-page .st-failed, .admin-page .st-unsupported { color: var(--cancel-fg); }
 @media (max-width: 767px) { .admin-page .pair { grid-template-columns: 1fr; } }
+
+/* 수수료 괄호(규칙 값에서): 칩 옆에 두되 넘치면 날짜 아래 작은 줄로 (detail.js fitFees) */
+.fee-sub { display: block; font-size: 11px; font-weight: 400; color: var(--muted); line-height: 1.35; }
+.row:not(.fee-down) .fee-sub { display: none; }
+.row.fee-down .fee-in { display: none; }
+.cc-when .fee-in { font-size: 12px; font-weight: 500; color: #854F0B; }
+.cc-row .fee-sub { color: #854F0B; }
+.row.is-past .cc-when .fee-in, .row.is-past.cc-row .fee-sub { color: inherit; }
+/* 지점 줄: 날짜가 구글 캘린더 링크와 겹치지 않게(칸이 모자라면 링크가 다음 줄로) */
+.refund-group .row-main { min-width: min-content; }
+.refund-group .v-name { white-space: normal; }

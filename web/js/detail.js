@@ -20,8 +20,9 @@ window.DetailView = (() => {
     const d = it.showDateId && dateOf?.get(it.showDateId);
     const when = d ? ` ${sd(d.dateKey)}` : "";
     let text, desc;
-    if (it.kind === "refund_point") { text = `[취소표] ${title}${when} · ${shortLabel(it.label)}`; desc = RULE_DESC[it.ruleKey] || "취소 수수료가 바뀌는 날"; }
-    else if (it.kind === "cancel_deadline") { text = `[취소 마감] ${title}${when}`; desc = "이 시각이 지나면 취소·환불 불가"; }
+    const fee = Data.feeLabel(it), feeP = fee ? ` (${fee})` : ""; // 수수료 괄호(규칙 값에서). 설명 문구는 그대로
+    if (it.kind === "refund_point") { text = `[취소표] ${title}${when} · ${shortLabel(it.label)}${feeP}`; desc = RULE_DESC[it.ruleKey] || "취소 수수료가 바뀌는 날"; }
+    else if (it.kind === "cancel_deadline") { text = `[취소 마감] ${title}${when}${feeP}`; desc = "이 시각이 지나면 취소·환불 불가"; }
     else if (it.kind === "show_date") { text = `[공연일] ${title} ${sd(it.dateKey)}${it.dateOnly ? "" : " " + it.time}`; desc = "공연 당일"; }
     else if (it.kind === "presale") { text = `[선예매${it.label ? "·" + it.label : ""}] ${title}`; desc = "선예매 오픈"; }
     else { text = `[일반예매] ${title}`; desc = "일반예매 오픈"; }
@@ -57,6 +58,23 @@ window.DetailView = (() => {
     const old = btn.textContent; btn.textContent = "복사됨 ✓"; setTimeout(() => (btn.textContent = old), 1500);
   }
 
+  // 수수료 괄호를 칩 옆에 두면 줄이 늘어나는(넘치는) 줄만 괄호를 날짜 아래 작은 줄로 내린다
+  function fitFees(root) {
+    const top = (e) => e.getBoundingClientRect().top;
+    for (const li of root.querySelectorAll(".row.has-fee")) {
+      li.classList.remove("fee-down");
+      const fee = li.querySelector(".fee-in"), main = li.querySelector(".row-main");
+      if (!fee.offsetParent) continue; // 접힌 상자 안: 펼칠 때 다시 잰다
+      const ref = li.querySelector(".cc-dt") || li.querySelector(".kind-tag");
+      // 칩(또는 날짜)과 괄호가 한 줄에 못 들어가거나, 칩 옆 날짜가 다음 줄로 밀리거나 칸을 넘치면 내린다
+      const wrapped = top(fee) > top(ref) + 4 || fee.getClientRects().length > 1 || (!li.querySelector(".cc-dt") && top(main) > top(ref) + 4);
+      // 괄호 때문에 구글 캘린더 링크가 다음 줄로 밀리는 경우도(내리면 한 줄에 들어갈 때)
+      const g = li.querySelector(".gcal"), gDown = (r) => g && top(g) > top(r) + 4;
+      const linkIn = gDown(ref); li.classList.add("fee-down"); const linkOut = gDown(ref); li.classList.remove("fee-down");
+      if (wrapped || main.scrollWidth > main.clientWidth + 1 || (linkIn && !linkOut)) li.classList.add("fee-down");
+    }
+  }
+
   function render(root, { show, items, vendorName, isPast, isAdmin, onToggleFavorite, admin, focusDate }) {
     if (!show) { root.innerHTML = `<p class="muted">공연을 찾을 수 없습니다.</p>`; return; }
     let refunds = items.filter((i) => i.kind === "refund_point");
@@ -84,6 +102,10 @@ window.DetailView = (() => {
     const setV = (li, name) => { const v = li.querySelector(".v-name"); if (v) v.textContent = "· " + name; };
     // 지난 줄: 흐리게 + "종료", 체크박스·구글 캘린더 비활성(.ics 묶음에서도 빠짐)
     const END = `<span class="end-tag">종료</span>`;
+    // 수수료 괄호: 칩(또는 날짜) 옆 .fee-in, 넘치면 날짜 아래 작은 줄 .fee-sub (fitFees가 고름)
+    const feeIn = (it) => (Data.feeLabel(it) ? `<span class="fee-in"></span>` : "");
+    const feeSub = (it) => (Data.feeLabel(it) ? `<span class="fee-sub"></span>` : "");
+    const setFee = (li, it) => { const t = Data.feeLabel(it); if (!t) return; li.querySelector(".fee-in").textContent = ` (${t})`; li.querySelector(".fee-sub").textContent = `(${t})`; li.classList.add("has-fee"); };
     function markPast(li) {
       li.classList.add("is-past");
       const p = li.querySelector(".pick"); if (p) { p.disabled = true; delete p.dataset.id; }
@@ -152,9 +174,10 @@ window.DetailView = (() => {
       for (const it of pastLast(list)) {
         const li = document.createElement("li");
         li.className = "row";
-        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"></span><span class="row-main"><span class="nw d-date"></span>${isPast(it) ? END : ""}${vTag(it.vendorName)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
-        li.querySelector(".kind-tag").textContent = it.label;
+        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"><span class="k-label"></span>${feeIn(it)}</span><span class="row-main"><span class="nw d-date"></span>${isPast(it) ? END : ""}${vTag(it.vendorName)}${feeSub(it)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+        li.querySelector(".k-label").textContent = it.label;
         li.querySelector(".d-date").textContent = shortDay(it);
+        setFee(li, it);
         setV(li, it.vendorName);
         if (isPast(it)) markPast(li);
         else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
@@ -198,7 +221,7 @@ window.DetailView = (() => {
       if (isPast(d)) markPast(li); else li.querySelector(".gcal").href = gcalUrl(d, show, dateOf);
       li.querySelector(".copy-link").onclick = (e) => copyText(deepLink(show, d.dateKey), e.currentTarget);
       const sub = li.querySelector(".row-sub");
-      if (c) sub.textContent = c.map((x) => `취소 마감 ${fmtDay(x.dateKey)} ${x.time}${multiVendor && x.vendorName ? " · " + x.vendorName : ""}`).join("  /  ");
+      if (c) sub.textContent = c.map((x) => `취소 마감 ${fmtDay(x.dateKey)} ${x.time}${multiVendor && x.vendorName ? " · " + x.vendorName : ""}${Data.feeLabel(x) ? ` (${Data.feeLabel(x)})` : ""}`).join("  /  ");
       else { sub.innerHTML = `<span class="warn">취소 마감 확인 필요</span> `; if (firstLink) sub.insertAdjacentHTML("beforeend", `<a class="link" target="_blank" rel="noopener"></a>`), (sub.querySelector("a").href = firstLink, sub.querySelector("a").textContent = "예매 페이지에서 확인"); }
       if (isAdmin && admin) AdminUI.dateRow(li, d, admin);
       ul.appendChild(li);
@@ -228,9 +251,10 @@ window.DetailView = (() => {
           const li = document.createElement("li");
           li.className = "row cc-row";
           const past = isPast(it), d = showOf(it);
-          li.innerHTML = `<input type="checkbox" class="pick" /><span class="dd-badge${nextCancel && it.id === nextCancel.id ? " next" : ""}"></span><span class="row-main"><span class="cc-when"><span class="nw cc-dt"></span>${isMorning(it) ? `<span class="am-tag">오전 마감</span>` : ""}${past ? END : ""}</span><span class="cc-sub"><span class="cc-show"></span>${vTag(it.vendorName)}</span></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+          li.innerHTML = `<input type="checkbox" class="pick" /><span class="dd-badge${nextCancel && it.id === nextCancel.id ? " next" : ""}"></span><span class="row-main"><span class="cc-when"><span class="nw cc-dt"></span>${feeIn(it)}${isMorning(it) ? `<span class="am-tag">오전 마감</span>` : ""}${past ? END : ""}</span>${feeSub(it)}<span class="cc-sub"><span class="cc-show"></span>${vTag(it.vendorName)}</span></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
           li.querySelector(".dd-badge").textContent = past ? "종료" : ddayOf(it);
           li.querySelector(".cc-dt").textContent = shortDay(it);
+          setFee(li, it);
           li.querySelector(".cc-show").textContent = d ? `${shortDay(d)} 공연` : "회차 미연결";
           setV(li, it.vendorName);
           if (past) markPast(li);
@@ -268,7 +292,7 @@ window.DetailView = (() => {
       const sec = document.createElement("section"); sec.className = "detail-sec past-box collapsed";
       sec.innerHTML = `<h3 class="past-box-head" role="button" tabindex="0" aria-expanded="false"></h3><ul class="plain past-box-body"></ul>`;
       const hd = sec.querySelector("h3"); hd.textContent = `지난 일정 · ${n}건`;
-      const tog = () => { const c = sec.classList.toggle("collapsed"); hd.setAttribute("aria-expanded", String(!c)); };
+      const tog = () => { const c = sec.classList.toggle("collapsed"); hd.setAttribute("aria-expanded", String(!c)); if (!c) fitFees(sec); };
       hd.onclick = tog; hd.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } };
       const body = sec.querySelector("ul");
       for (const b of pastBlocks) body.appendChild(b.node);
@@ -276,6 +300,9 @@ window.DetailView = (() => {
       if (!il.querySelector(".row, .cancel-card")) il.insertAdjacentHTML("afterbegin", `<li class="muted small">남은 일정 없음 (지난 일정은 맨 아래)</li>`);
       if (show.is_favorite && refunds.length && !rl.children.length) rl.innerHTML = `<li class="muted small">남은 지점 없음 (지난 지점은 맨 아래)</li>`;
     }
+
+    fitFees(root);
+    if (!window.__feeFit) { window.__feeFit = true; let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => document.querySelectorAll("#detail").forEach(fitFees), 150); }); }
 
     // 체크한 일정 → .ics (로그인 불필요)
     const icsBtn = root.querySelector("#ics-btn"), pickAll = root.querySelector("#pick-all");
