@@ -58,6 +58,7 @@ window.DetailView = (() => {
       fav.textContent = show.is_favorite ? "★ 관심 공연" : "☆ 관심 공연으로";
       fav.classList.toggle("on", !!show.is_favorite);
       fav.onclick = () => onToggleFavorite(show);
+      if (admin) AdminUI.titleEditor(root.querySelector(".detail-head"), show, admin);
     }
     // 취소표 지점 목록
     const pickable = new Map(); // 체크박스 id → item (.ics 내려받기용)

@@ -26,6 +26,25 @@ window.AdminUI = (() => {
     li.appendChild(b);
   }
 
+  // ---------- 상세: 제목·공연장 수정 (공지 제목에 공연명이 없어 잘못 들어간 경우 등) ----------
+  function titleEditor(head, show, ctx) {
+    const b = el("button", "btn small", "제목·공연장 수정"); b.type = "button";
+    b.onclick = () => {
+      const f = el("form", "edit-form");
+      f.innerHTML = `<input name="title" placeholder="공연 제목" required style="flex:1;min-width:200px" /> <input name="venue" placeholder="공연장" style="min-width:160px" /> <button class="btn small" type="submit">저장</button> <button class="btn small" type="button" data-cancel>취소</button> <span class="lock">수집기는 기존 공연의 제목·공연장을 다시 쓰지 않습니다</span>`;
+      f.title.value = show.title || ""; f.venue.value = show.venue || "";
+      f.querySelector("[data-cancel]").onclick = () => f.remove();
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const { error } = await ctx.db.from("shows").update({ title: f.title.value.trim(), venue: f.venue.value.trim() || null }).eq("id", show.id);
+        if (error) return fail(error);
+        ctx.reload();
+      };
+      head.appendChild(f);
+    };
+    head.appendChild(b);
+  }
+
   // ---------- 상세: 일정 수정/삭제 ----------
   function itemForm(values, dates, vendors, { onSave, onDelete, onCancel, submitText }) {
     const f = el("form", "edit-form");
@@ -181,5 +200,5 @@ window.AdminUI = (() => {
     }
   }
 
-  return { dateRow, itemRow, addItemForm, renderPage, classify };
+  return { titleEditor, dateRow, itemRow, addItemForm, renderPage, classify };
 })();
