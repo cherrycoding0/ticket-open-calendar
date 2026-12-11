@@ -171,6 +171,35 @@ button, input, select { font: inherit; }
 /* 링크 버튼: 글자 세로 가운데 */
 a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 #detail-links .btn { min-height: 44px; padding-top: 0; padding-bottom: 0; }
+/* 다음 취소 마감 배너 */
+.cancel-banner { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; padding: 12px 14px; background: #FAEEDA; border: 1.5px solid #EF9F27; border-radius: 12px; color: #633806; }
+.cancel-banner .cb-dday { font-size: 28px; font-weight: 800; line-height: 1; white-space: nowrap; color: #633806; }
+.cancel-banner .cb-body { min-width: 0; }
+.cancel-banner .cb-when { font-size: 20px; font-weight: 700; line-height: 1.25; color: #633806; }
+.cancel-banner .cb-sub { font-size: 12px; color: #854F0B; margin-top: 2px; }
+.cancel-banner.done { background: var(--past-bg); border-color: #c4c4bd; color: var(--past-fg); }
+.cancel-banner.done .cb-when { font-size: 16px; color: var(--past-fg); }
+.cancel-banner.done .cb-sub { color: var(--past-fg); }
+/* 취소 마감 강조 카드 */
+#detail-items .cancel-card { border: 1.5px solid #EF9F27; border-radius: 10px; padding: 8px 10px; background: #FFFBF4; }
+.cc-head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #854F0B; margin: 0 0 6px; }
+.cc-head .alarm { flex: none; }
+.cancel-card .plain { gap: 8px; }
+.cc-row { align-items: center; }
+.dd-badge { flex: none; min-width: 44px; text-align: center; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 3px 6px; background: #FAC775; color: #633806; }
+.dd-badge.next { background: #EF9F27; color: #fff; }
+.row.is-past .dd-badge { background: var(--past-bg); color: var(--past-fg); }
+.cc-row .row-main { flex: 1 1 0; display: flex; flex-direction: column; gap: 1px; white-space: normal; overflow: visible; }
+.cc-when { font-size: 15px; font-weight: 700; color: #633806; }
+.row.is-past .cc-when { color: inherit; }
+.cc-sub { font-size: 12px; font-weight: 400; color: var(--muted); }
+.cc-sub .v-name { margin-left: 4px; }
+.am-tag { display: inline-block; margin-left: 5px; font-size: 10px; font-weight: 700; line-height: 15px; padding: 0 4px; border-radius: 3px; background: #633806; color: #fff; vertical-align: 1px; white-space: nowrap; }
+/* 캘린더·리스트: 취소 마감 칩 테두리 두껍게(색은 그대로) */
+.chip.kind-cancel_deadline { border: 2px solid var(--cancel-fg); }
+.card .kind-tag.kind-cancel_deadline, .upcoming .kind-tag.kind-cancel_deadline { box-shadow: inset 0 0 0 1.5px var(--cancel-fg); font-weight: 600; }
+.chip.kind-cancel_deadline.past { border-color: #c4c4bd; }
+.card.past .kind-tag.kind-cancel_deadline { box-shadow: inset 0 0 0 1.5px #c4c4bd; }
 .warn { color: var(--cancel-fg); font-weight: 600; }
 .link { color: #0B4EA2; font-size: 12px; text-decoration: underline; }
 .gcal { margin-left: auto; flex: 0 0 auto; white-space: nowrap; }

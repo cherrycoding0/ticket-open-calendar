@@ -99,6 +99,7 @@ window.DetailView = (() => {
         <h2 class="detail-title"></h2>
         <p class="detail-venue muted"></p>
       </header>
+      <div class="cancel-banner hidden" id="cancel-banner"><div class="cb-dday"></div><div class="cb-body"><div class="cb-when"></div><div class="cb-sub"></div></div></div>
       <div class="focus-bar hidden" id="focus-bar"><strong class="focus-title"></strong> <a class="link" id="focus-all">전체 회차 보기</a> <button class="btn small" id="focus-ics" type="button">이 회차 일정 한 번에 받기(.ics)</button> <button class="btn small" id="focus-copy" type="button">이 회차 링크 복사</button> <button class="btn small" id="focus-gcal-copy" type="button">이 회차 구글 링크 전부 복사</button></div>
       <section class="detail-sec"><h3>회차</h3><ul class="plain" id="detail-dates"></ul></section>
       <section class="detail-sec"><h3>일정</h3><div class="ics-bar"><label class="small"><input type="checkbox" id="pick-all" /> 모두</label><button class="btn small" id="ics-btn" type="button" disabled>체크한 0개 캘린더에 추가(.ics)</button></div><ul class="plain" id="detail-items"></ul></section>
@@ -204,13 +205,57 @@ window.DetailView = (() => {
       ul.appendChild(li);
     }
 
-    // 일정 목록
-    // 세 묶음(예매 / 공연일 / 취소 마감), 묶음 안은 시간순
+    // ---- 취소 마감: 다음 마감 배너 + 강조 카드 ----
+    // 회차 딥링크면 그 회차의 마감만
+    const cancels = items.filter((i) => i.kind === "cancel_deadline" && (!focusOn || focusIds.has(i.showDateId))).sort((a, b) => a.at - b.at);
+    const nextCancel = cancels.find((i) => !isPast(i)) || null;
+    const todayKey = Data.dateKey(new Date());
+    const ddayOf = (it) => { const n = Math.round((new Date(it.dateKey + "T00:00:00Z") - new Date(todayKey + "T00:00:00Z")) / 864e5); return n === 0 ? "D-day" : n > 0 ? `D-${n}` : `D+${-n}`; };
+    const isMorning = (it) => !it.dateOnly && /^\d{2}:/.test(it.time) && +it.time.slice(0, 2) < 12;
+    const showOf = (it) => (it.showDateId && dateOf.get(it.showDateId)) || null;
+    const banner = root.querySelector("#cancel-banner");
+    if (cancels.length) {
+      banner.classList.remove("hidden");
+      if (nextCancel) {
+        const d = showOf(nextCancel);
+        banner.querySelector(".cb-dday").textContent = ddayOf(nextCancel);
+        banner.querySelector(".cb-when").textContent = shortDay(nextCancel);
+        banner.querySelector(".cb-sub").textContent = `${d ? shortDay({ dateKey: d.dateKey, dateOnly: true }) + " 공연 " : ""}취소 마감${nextCancel.vendorName ? " · " + nextCancel.vendorName : ""}`;
+      } else {
+        banner.classList.add("done");
+        banner.querySelector(".cb-dday").remove();
+        banner.querySelector(".cb-when").textContent = "취소 마감 종료";
+        banner.querySelector(".cb-sub").textContent = `마감 ${cancels.length}건 모두 지남`;
+      }
+    }
+
+    // 일정 목록: 세 묶음(취소 마감 / 공연일 / 예매), 묶음 안은 시간순. 취소 마감은 주황 카드로 강조
     const il = root.querySelector("#detail-items");
-    const SECTIONS = [["예매", ["presale", "general"]], ["공연일", ["show_date"]], ["취소 마감", ["cancel_deadline"]]];
+    const SECTIONS = [["취소 마감", ["cancel_deadline"]], ["공연일", ["show_date"]], ["예매", ["presale", "general"]]];
     for (const [head, kinds] of SECTIONS) {
       const part = items.filter((it) => kinds.includes(it.kind)).sort((a, b) => a.at - b.at);
       if (!part.length) continue;
+      if (kinds[0] === "cancel_deadline") {
+        const card = document.createElement("li"); card.className = "cancel-card";
+        card.innerHTML = `<h4 class="cc-head"><svg class="alarm" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v4.2l2.6 1.6M4.5 5.5l3-2.5M19.5 5.5l-3-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>취소 마감</span></h4><ul class="plain"></ul>`;
+        const cl = card.querySelector("ul");
+        for (const it of part) {
+          const li = document.createElement("li");
+          li.className = "row cc-row";
+          const past = isPast(it), d = showOf(it);
+          li.innerHTML = `<input type="checkbox" class="pick" /><span class="dd-badge${nextCancel && it.id === nextCancel.id ? " next" : ""}"></span><span class="row-main"><span class="cc-when"><span class="nw cc-dt"></span>${isMorning(it) ? `<span class="am-tag">오전 마감</span>` : ""}${past ? END : ""}</span><span class="cc-sub"><span class="cc-show"></span>${vTag(it.vendorName)}</span></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+          li.querySelector(".dd-badge").textContent = past ? "종료" : ddayOf(it);
+          li.querySelector(".cc-dt").textContent = shortDay(it);
+          li.querySelector(".cc-show").textContent = d ? `${shortDay(d)} 공연` : "회차 미연결";
+          setV(li, it.vendorName);
+          if (past) markPast(li);
+          else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
+          if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
+          cl.appendChild(li);
+        }
+        il.appendChild(card);
+        continue;
+      }
       const h = document.createElement("li"); h.className = "item-head"; h.textContent = head; il.appendChild(h);
       for (const it of part) {
         const li = document.createElement("li");
