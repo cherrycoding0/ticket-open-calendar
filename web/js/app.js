@@ -169,6 +169,7 @@
       bindLogin();
       await Auth.init(Data.client());
       refreshLogin();
+      Visits.run(Data.client(), Auth.isAdmin()); // 방문 수: 기다리지 않음, 실패하면 조용히 숨김
       state.data = await Data.load();
       const last = state.data.shows.map((s) => s.last_collected_at).filter(Boolean).sort().pop();
       $("#status").textContent = `공연 ${state.data.shows.length}개 · 일정 ${state.data.items.length}건` + (last ? ` · 마지막 수집 ${new Date(last).toLocaleString("ko-KR", { timeZone: Data.TZ })}` : "");

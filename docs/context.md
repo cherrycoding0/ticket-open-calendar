@@ -201,3 +201,7 @@
 - 2026-12-11 상세 정리: 다음 취소 마감 배너(#cancel-banner) 삭제. 일정 영역은 취소 마감 카드 → 예매 두 묶음(공연일 묶음 삭제, 체크/.ics 대상도 그 둘만; 회차 .ics(focus-ics)는 그대로 공연일 포함). 회차 줄 .date-row: [공연일] 검은 칩 + 일시, .date-line2(취소 마감 · 이 회차 링크 복사 · 작은 "캘린더" 구글 링크), 767px 이하면 둘째 줄. 지난 회차는 markPast(회색·종료·캘린더 비활성). 버전 20261211t.
 - 2026-12-11 상세 지난 일정 정리(렌더마다 isPast로 재계산, 새로고침 반영): 일부만 지난 묶음(회차 목록·취소 마감 카드·예매·취소표 회차 박스)은 pastLast로 지난 줄을 묶음 맨 아래. 모두 지난 묶음은 화면 맨 아래 section.past-box("지난 일정 · N건", 회색, 기본 접힘, 제목 눌러 펼침)로 옮김(예매는 li.past-group으로 소제목+줄 묶음). 기존 .refund-group.done 개별 접기는 이 상자로 대체. 지난 줄 체크박스 disabled라 "모두"·.ics 대상 아님. 남은 게 없으면 "남은 일정/지점 없음" 안내. 버전 20261211u.
 - 취소 수수료 괄호(2026-12-11): refund_rules에 fee_flat(장당 원)·fee_pct(%) 추가(14차 SQL 20261211000009_refund_fee.sql, NOL·티켓링크 기본값 10일 전 4,000원/7일 전 10%/3일 전 20%/취소 마감 30%). 공연별 덮어쓰기 값 우선, 값 없으면 괄호 없음(SQL 전에도 조회 폴백). 취소표 지점·취소 마감 줄·회차 줄 취소 마감 문구·구글 캘린더 제목에 "(수수료 …)", 예매처별로 다르면 "NOL 티켓 수수료 A · 티켓링크 수수료 B". 칩 옆에 두되 넘치면(detail.js fitFees) 날짜 아래 작은 줄로. 멜론 행은 값 안 넣음. 버전 20261211v.
+
+## 방문자 수 (2026-12-12)
+- 15차 SQL supabase/migrations/20261212000000_visit_counts.sql(사용자 실행 필요): 테이블 tk_visit_daily(day KST, count), 개인정보 없음. RLS 켜고 정책 없음 + anon/authenticated 권한 revoke(직접 읽기·쓰기 불가), service_role만 GRANT. 함수 tk_visit_hit()(security definer, 오늘 +1 후 오늘·전체 반환)·tk_visit_stats()(조회만), execute는 anon·authenticated·service_role.
+- 화면 web/js/visits.js: Auth.init 뒤 app.js에서 호출(딥링크 첫 진입도 셈, 해시 이동은 안 셈). localStorage tk_visit_day=오늘(KST)이면 stats만, 아니면 hit 성공 후 기록(읽기 실패 시 그냥 셈). admin 로그인이면 stats만. 하단 #visit-count "오늘 N · 전체 N", 실패하면 숨김. 버전 20261212a.
