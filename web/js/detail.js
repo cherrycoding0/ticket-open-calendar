@@ -185,7 +185,7 @@ window.DetailView = (() => {
       }
       if (done) toPastBox(g, list.length); else rl.appendChild(g);
     }
-    root.querySelector(".pinned").textContent = show.pinned_count != null ? `♥ ${show.pinned_count.toLocaleString()}명 찜` : "";
+    root.querySelector(".pinned").textContent = [show.pinned_count != null ? `♥ ${show.pinned_count.toLocaleString()}명 찜` : "", show.melon_views != null ? `멜론 조회 ${show.melon_views.toLocaleString()}회` : ""].filter(Boolean).join(" · ");
     // 회차 딥링크 머리: "1/22 (금) 19:00 회차 · NOL 티켓 기준", 전체 회차 보기, 이 회차 .ics(취소표 지점 + 취소 마감 + 공연일), 링크 복사
     const vendorsOf = [...new Set(links.map((l) => vendorName[l.vendor_id] || l.vendor_id))].join("·");
     if (focusDate && !focusOn) root.querySelector(".detail-head").insertAdjacentHTML("beforeend", `<p class="warn small">${focusDate} 회차가 없어 전체 회차를 보여줍니다.</p>`);

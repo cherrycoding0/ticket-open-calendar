@@ -12,12 +12,12 @@
   const compact = () => window.matchMedia("(max-width: 767px)").matches;
 
   // ---- 필터 ----
-  const PINNED_MIN = 1000; // "찜 N명 이상" 필터 기준
+  const PINNED_MIN = 1000; // "찜·조회 N 이상" 필터 기준: NOL 찜 수 또는 멜론 공지 조회수 중 하나라도 이 값 이상
   function filtered() {
     const q = state.q.trim().toLowerCase();
     return state.data.items.filter((it) =>
       state.kinds.has(it.kind) && (!state.vendor || it.vendorId === state.vendor) && (!q || it.title.toLowerCase().includes(q))
-      && (!state.pinnedOnly || (it.pinned ?? 0) >= PINNED_MIN) && (!state.favOnly || it.fav));
+      && (!state.pinnedOnly || (it.pinned ?? 0) >= PINNED_MIN || (it.views ?? 0) >= PINNED_MIN) && (!state.favOnly || it.fav));
   }
 
   function renderKindFilters() {
@@ -32,7 +32,8 @@
     for (const v of state.data.vendors) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.name; sel.appendChild(o); }
     sel.onchange = () => { state.vendor = sel.value; render(); };
     const pin = $("#pinned-filter");
-    pin.textContent = `찜 ${PINNED_MIN.toLocaleString()}명 이상`;
+    pin.textContent = `찜·조회 ${PINNED_MIN.toLocaleString()} 이상`;
+    pin.title = `NOL 찜 ${PINNED_MIN.toLocaleString()}명 이상 또는 멜론 공지 조회 ${PINNED_MIN.toLocaleString()}회 이상`;
     pin.classList.toggle("on", state.pinnedOnly);
     pin.onclick = () => { state.pinnedOnly = !state.pinnedOnly; pin.classList.toggle("on", state.pinnedOnly); render(); };
     const fav = $("#fav-filter");
