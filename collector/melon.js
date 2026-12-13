@@ -84,6 +84,7 @@ function parseList(html, genre) {
     const id = (li.match(/csoonId=(\d+)/) || [])[1];
     if (!id) continue;
     out.push({ csoonId: id, genre, title: dec((li.match(/class="tit">\s*([\s\S]*?)<\/a>/) || [])[1]),
+      views: +(((li.match(/txt_review">([\d,]+)</) || [])[1] || "").replace(/,/g, "")) || null, // 목록 조회수(인기 기준)
       open_text: dec((li.match(/class="date">([^<]*)</) || [])[1]), reg_date: ((li.match(/txt_date">([^<]*)</) || [])[1] || "").trim().replace(/\./g, "-") || null });
   }
   return out;
@@ -209,6 +210,7 @@ async function main() {
     }
     if (DRY) console.log(JSON.stringify(results.map(({ notice, warnings, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
     if (!DRY) await processUrlRequests(d, existing);
+    if (!DRY) await updateViews(d, all);
     if (!DRY) {
       await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });
       await d.update("vendors", `id=eq.${VENDOR}`, { last_collected_at: new Date().toISOString() }).catch((e) => log("vendors.last_collected_at 갱신 실패(13차 SQL 필요?):", e.message));
@@ -219,6 +221,20 @@ async function main() {
     throw e;
   }
 }
+// 목록 조회수 → 그 공지의 공연(shows.melon_views). 목록에 보이는 공지만, 추가 요청 없음. 16차 SQL 전이면 경고만
+async function updateViews(d, all) {
+  const withViews = all.filter((n) => n.views != null);
+  if (!withViews.length) return;
+  const rows = await d.select("vendor_notices", `select=vendor_notice_id,show_id&vendor_id=eq.${VENDOR}&show_id=not.is.null&vendor_notice_id=in.(${withViews.map((n) => n.csoonId).join(",")})`);
+  const byShow = new Map();
+  for (const r of rows) { const v = withViews.find((n) => n.csoonId === r.vendor_notice_id).views; byShow.set(r.show_id, Math.max(byShow.get(r.show_id) || 0, v)); }
+  const at = new Date().toISOString();
+  try {
+    for (const [id, v] of byShow) await d.update("shows", `id=eq.${id}`, { melon_views: v, melon_views_at: at });
+    log(`조회수 갱신 ${byShow.size}개 공연`);
+  } catch (e) { log("조회수 갱신 실패(16차 SQL 필요?):", e.message); }
+}
+
 // 대기 중인 멜론 URL 직접 추가 요청: 상품 페이지 1회 → 공연·회차(오픈 일정 없음) → 합치기 판정 → 저장
 async function processUrlRequests(d, existing) {
   const pending = await d.select("url_requests", `select=id,url&status=eq.pending&vendor_id=eq.${VENDOR}&order=created_at.asc&limit=10`);

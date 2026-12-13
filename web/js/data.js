@@ -51,6 +51,10 @@ window.Data = (() => {
     const { data: hid } = await db.from("shows").select("id").eq("hidden", true);
     const hiddenIds = new Set((hid || []).map((h) => h.id));
     for (const s of shows) s.hidden = hiddenIds.has(s.id);
+    // 멜론 공지 조회수(shows.melon_views, 16차 SQL). 컬럼이 없으면 조회 실패 → 없음으로 본다
+    const { data: mv } = await db.from("shows").select("id,melon_views").not("melon_views", "is", null);
+    const views = new Map((mv || []).map((r) => [r.id, r.melon_views]));
+    for (const s of shows) s.melon_views = views.get(s.id) ?? null;
     return build({ shows, vendors: vendorsRows, rules: rules || [], showHidden: false });
   }
 
@@ -132,7 +136,7 @@ window.Data = (() => {
   function mk(show, x, vendorName) {
     const at = new Date(x.starts_at);
     return {
-      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.hidden ? "(숨김) " : "") + (show.is_favorite ? "★ " : "") + (show.title || `(제목 없음) ${show.venue || ""}`.trim()), fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, kind: x.kind, label: x.label || null,
+      id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.hidden ? "(숨김) " : "") + (show.is_favorite ? "★ " : "") + (show.title || `(제목 없음) ${show.venue || ""}`.trim()), fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, views: show.melon_views ?? null, kind: x.kind, label: x.label || null,
       at, dateKey: dateKey(at), time: x.date_only ? "시간 미정" : timeStr(at), dateOnly: !!x.date_only,
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,
