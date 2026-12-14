@@ -20,9 +20,9 @@ const VENDOR = "nol";
 
 import { HOLIDAYS } from "./holidays.js";
 
-// DB에 refund_rules가 없을 때(dry-run) 쓰는 기본값. 마이그레이션 2차 시드와 같다.
-const DEFAULT_CANCEL_RULES = [2, 3, 4, 5, 6].map((w) => ({ show_weekday: w, enabled: true, offset_days: -1, time_of_day: "17:00", page_hint: "전일 17:00" }))
-  .concat([{ show_weekday: 0, enabled: true, offset_days: -1, time_of_day: "11:00", page_hint: "전일 17:00" }, { show_weekday: 1, enabled: false, offset_days: -1, time_of_day: null, page_hint: "전일 17:00" }]);
+// DB에 refund_rules가 없을 때(dry-run) 쓰는 기본값. 18차 SQL과 같다: 마감일(관람일 전날)이 평일 17:00, 토·일 11:00
+const DEFAULT_CANCEL_RULES = [0, 1, 2, 3, 4, 5, 6].map((w) => ({ rule_key: "cancel_deadline", show_weekday: w, enabled: true, offset_days: -1, time_of_day: w === 0 || w === 1 ? "11:00" : "17:00", page_hint: "전일 17:00" }));
+const CANCEL_RULES_QUERY = `select=rule_key,show_weekday,enabled,offset_days,time_of_day,page_hint&vendor_id=eq.nol&show_id=is.null&rule_key=in.(cancel_deadline,cancel_deadline_holiday)`;
 
 // ---------- args ----------
 const args = process.argv.slice(2);
@@ -186,16 +186,20 @@ const weekdayOf = (date) => new Date(date + "T00:00:00Z").getUTCDay(); // 0=일
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 
 // 취소 마감: 회차 요일별 규칙(refund_rules, NOL 기본값). 판단 안 되면 null + 사유
+// 2026-12-14 확정: 마감일 = 관람일 전날(offset_days). 시각은 공연 요일 행(show_weekday)에서 — 마감일 평일 17:00, 토·일 11:00.
+// 마감일이 공휴일이면 cancel_deadline_holiday 행이 켜져 있을 때만 그 시각, 아니면 요일 시각(공휴일 시각 미정). 일요일·공휴일이라고 비우지 않는다
 function cancelDeadline(showDate, pageHint, rules) {
   const wd = weekdayOf(showDate.date);
-  const rule = rules.find((r) => r.show_weekday === wd) || rules.find((r) => r.show_weekday == null);
+  const base = rules.filter((r) => (r.rule_key ?? "cancel_deadline") === "cancel_deadline");
+  const rule = base.find((r) => r.show_weekday === wd) || base.find((r) => r.show_weekday == null);
   if (!rule) return { at: null, why: `취소 마감 규칙 없음 (${WD[wd]}요일 공연)` };
   if (rule.page_hint && pageHint && pageHint.trim() !== rule.page_hint) return { at: null, why: `상품 페이지 취소 마감 문구가 기본값과 다름: "${pageHint}"` };
   if (!rule.enabled || !rule.time_of_day) return { at: null, why: `${WD[wd]}요일 공연 취소 마감 규칙 미확정` };
   const date = addDays(showDate.date, rule.offset_days);
-  if (HOLIDAYS.has(showDate.date) || HOLIDAYS.has(date)) return { at: null, why: `공휴일 전후 (공연 ${showDate.date}, 마감 ${date})` };
-  if (weekdayOf(date) === 0) return { at: null, why: `마감일이 일요일 (${date})` };
-  return { at: `${date}T${rule.time_of_day.slice(0, 5)}:00${KST}`, label: `취소 마감 (${WD[weekdayOf(date)]} ${rule.time_of_day.slice(0, 5)})` };
+  let time = rule.time_of_day.slice(0, 5);
+  const holiday = rules.find((r) => r.rule_key === "cancel_deadline_holiday");
+  if (HOLIDAYS.has(date) && holiday?.enabled && holiday.time_of_day) time = holiday.time_of_day.slice(0, 5);
+  return { at: `${date}T${time}:00${KST}`, label: `취소 마감 (${WD[weekdayOf(date)]} ${time})` };
 }
 
 // ---------- 공지 1건 → 우리 스키마 레코드 ----------
@@ -335,7 +339,7 @@ async function main() {
 
     let cancelRules = DEFAULT_CANCEL_RULES;
     if (d) {
-      const rows = await d.select("refund_rules", `select=show_weekday,enabled,offset_days,time_of_day,page_hint&vendor_id=eq.${VENDOR}&show_id=is.null&rule_key=eq.cancel_deadline`);
+      const rows = await d.select("refund_rules", CANCEL_RULES_QUERY);
       if (rows.length) cancelRules = rows;
     }
 
@@ -368,4 +372,4 @@ async function main() {
 
 // 직접 실행일 때만 main. requests.js(URL 직접 추가)가 아래 함수들을 가져다 쓴다
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
-export { fetchHtml, parseProduct, buildRecords, writeRecords, db, PRODUCT_URL, LIST_URL, DEFAULT_CANCEL_RULES, VENDOR as NOL_VENDOR };
+export { fetchHtml, parseProduct, buildRecords, writeRecords, cancelDeadline, db, PRODUCT_URL, LIST_URL, DEFAULT_CANCEL_RULES, CANCEL_RULES_QUERY, VENDOR as NOL_VENDOR };

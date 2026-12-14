@@ -32,7 +32,7 @@ async function processOne(d, url, existing, decided) {
   if ((m = url.match(NOL_RE))) {
     const code = m[1];
     let cancelRules = nol.DEFAULT_CANCEL_RULES;
-    if (d) { const rows = await d.select("refund_rules", `select=show_weekday,enabled,offset_days,time_of_day,page_hint&vendor_id=eq.nol&show_id=is.null&rule_key=eq.cancel_deadline`); if (rows.length) cancelRules = rows; }
+    if (d) { const rows = await d.select("refund_rules", nol.CANCEL_RULES_QUERY); if (rows.length) cancelRules = rows; }
     const product = nol.parseProduct(await nol.fetchHtml(nol.PRODUCT_URL(code), `p${code}.html`)); // 1회 요청
     const rec = nol.buildRecords(nolPseudoNotice(code, product), product, cancelRules);
     rec.notice.notice_url = nol.PRODUCT_URL(code); rec.link.notice_url = null;

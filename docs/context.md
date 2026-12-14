@@ -70,7 +70,7 @@
 - 수집 대상 기준(2026-12-08 결정): 게시일로 거르지 않는다. "오늘부터"는 과거로 거슬러 수집하지 않는다는 뜻. 목록에서 이미 빠진 공연(예매 열림)은 수집하지 않고 URL 직접 추가(3번)로 넣는다. 1회차 실행 때 게시일 필터(COLLECT_SINCE) 때문에 17건 중 3건만 들어왔던 것을 고침.
 - 장르: goods_genre_name='콘서트'만 대상. 하위 장르나 제목에 팬미팅/FANMEETING 있으면 fanmeeting.
 - 선예매 여러 개: 목록 JSON ticket_dates에 전부 있음(상품 페이지에도 동일 배열). 글로벌 선예매만 제외.
-- 취소 마감(사용자 확인 규칙): refund_rules의 NOL 기본값(rule_key=cancel_deadline, show_weekday별)으로 계산. 화~토 공연=전날 17:00, 일 공연=토 11:00, 월 공연=비활성(비움+needs_review). 상품 페이지 cancelableTimeName이 page_hint('전일 17:00')와 다르면 비움+needs_review. 공연일 또는 마감일이 공휴일/일요일이면 비움+needs_review. 공휴일 목록은 nol.js HOLIDAYS(2026~2027, 확인 필요).
+- 취소 마감(2026-12-14 확정, 18차 SQL): 마감일 = 관람일 전날. 마감일이 평일 17:00, 토·일 11:00(refund_rules NOL cancel_deadline show_weekday 0~6 전부 enabled; 공연 요일 행이 마감 요일 시각을 담는다). 월요일 공연·공휴일·일요일 예외 없음. 마감일이 공휴일이면 refund_rules 'cancel_deadline_holiday'(base cancel_deadline, 기본 enabled=false=시각 미정)가 켜져 있을 때만 그 시각, 아니면 요일 시각. 상품 페이지 cancelableTimeName이 page_hint('전일 17:00')와 다르면 여전히 비움+needs_review. 공휴일 목록 collector/holidays.js.
   - 검증: ATEEZ 1/22(금)→1/21 17:00, 1/23(토)→1/22 17:00, 1/24(일)→1/23 11:00 일치.
 - upsert 기준: 공연은 show_links(vendor_id, product_url)로 찾고, 있으면 shows.last_collected_at만 갱신(제목·공연장 등 admin 수정 보호). 회차는 (show_id, starts_at) upsert. 일정은 기존 행과 (kind, label, 회차, rule_key)로 대조해 locked=true 또는 source가 collected/computed가 아닌 행(=admin 수정)은 건드리지 않음. 공지는 (vendor_id, vendor_notice_id) upsert.
 - `--dry-run --limit N --cache DIR`로 DB 없이 확인. 표본 결과: docs/samples/nol-dry-run.json.
@@ -229,3 +229,8 @@
 - 필터 줄: 예매처 `<select>` → `#vendor-filters` 색 버튼(켜고 끄기, state.vendors Set, 예매처 없는 항목은 항상 보임, 취소표 지점은 예매처 하나라도 켜져 있으면 보임). YES24는 "YES24 준비 중" 회색 비활성. 종류 필터는 회색 테두리 버튼.
 - 모바일 점: 종류별 유지, 색만: 예매 회색, 취소 마감 빨강 테두리 점, 취소표 지점 주황, 공연일 회색 테두리 점.
 - 리스트 카드·임박한 일정·상세 줄은 예매처 이름 글자(card-vendor, v-name) 대신 뱃지. 버전 20261214c.
+
+## NOL 취소 마감 규칙 확정 (2026-12-14)
+- 18차 SQL supabase/migrations/20261214000001_nol_cancel_rules.sql(사용자 실행): 월요일 공연 행 11:00 활성화, 라벨 정리, cancel_deadline_holiday 행 추가(꺼짐=공휴일 시각 미정, 시각이 정해지면 enabled·time_of_day만 갱신), 오늘 이후 NOL 회차 중 취소 마감 없는 것을 규칙으로 채움(기존 행·admin 수정은 그대로), 끝에 예매처별 "확인 필요" 집계 select.
+- nol.js cancelDeadline: 일요일·공휴일 비우기 삭제, 공휴일 행 적용. DEFAULT_CANCEL_RULES 0~6 전부, CANCEL_RULES_QUERY(rule_key in cancel_deadline,cancel_deadline_holiday)를 main·requests.js가 공유.
+- SQL 전 집계(오늘 이후 회차, 그 예매처 취소 마감 없음): NOL 4(Stray Kids 12/31·1/1, 서은광 1/1, 소수빈 1/2), 티켓링크 1(변진섭 이천 4/30 — 티켓링크 회차가 NOL 공연에 합쳐짐), 멜론 5(규칙 없음, 정상).
