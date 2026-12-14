@@ -2,7 +2,7 @@
 
 예매처 3곳(NOL 티켓·티켓링크·멜론티켓)의 콘서트 티켓오픈 공지를 자동으로 모아, 선예매·일반예매·취소 마감 일정을 한 캘린더로 보여 주는 정적 웹 서비스입니다.
 
-**배포:** https://cherrycoding0.github.io/ticket-open-calendar/
+**배포:** https://ticket-please.pages.dev/
 
 <!-- 화면 캡처: 아래에 이미지 추가 예정 -->
 ![화면 캡처](docs/screenshot.png)
@@ -21,14 +21,14 @@
 ```
  [예매처]                 [수집기 collector/]               [DB]                    [웹 web/]
  NOL 티켓    ──┐
- 티켓링크    ──┼──▶  GitHub Actions 예약 실행  ──service 키──▶  Supabase           ◀──공개 키(읽기)──  GitHub Pages
+ 티켓링크    ──┼──▶  GitHub Actions 예약 실행  ──service 키──▶  Supabase           ◀──공개 키(읽기)──  Cloudflare Pages
                │     (cron 하루 4회, Node 20)                   Postgres + RLS                       정적 HTML/JS
  멜론티켓    ──┘──▶  개인 PC 실행(npm run collect:melon) ──▶   Auth(admin 1계정)  ◀──로그인 후 쓰기── 관리자 편집
                      ※ 멜론은 클라우드 IP 차단(HTTP 423)
 ```
 
 - 수집기는 의존성 없는 Node 스크립트입니다. 예매처마다 파일을 나눴습니다(`nol.js`, `ticketlink.js`, `melon.js`, `requests.js`).
-- 웹은 빌드 없이 `web/` 폴더를 그대로 GitHub Pages에 배포합니다. `web/` 아래 파일을 push할 때마다 자동으로 다시 배포됩니다.
+- 웹은 빌드 없이 `web/` 폴더를 그대로 Cloudflare Pages에 배포합니다(출력 폴더 `web`, main 브랜치 push마다 자동 배포). 옛 GitHub Pages 주소는 넘김 페이지(`redirect/`)만 남겨 새 주소로 보냅니다.
 
 ## 기술 스택
 
@@ -37,7 +37,7 @@
 | 프론트엔드 | HTML, CSS, Vanilla JavaScript(빌드 없음), supabase-js 2.49.4(CDN) |
 | 수집기 | Node.js 20(내장 fetch, 외부 의존성 없음) |
 | DB·인증 | Supabase(PostgreSQL, Row Level Security, Auth) |
-| 자동화·배포 | GitHub Actions(cron 수집, Pages 배포), GitHub Pages |
+| 자동화·배포 | GitHub Actions(cron 수집), Cloudflare Pages(웹 자동 배포) |
 
 ## 설계 결정
 

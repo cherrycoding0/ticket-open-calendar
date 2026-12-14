@@ -3,7 +3,7 @@ name: deploy-pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["redirect/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,9 +26,9 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true   # 처음 실행 때 Pages를 자동으로 켠다 (실패하면 Settings → Pages에서 Source를 GitHub Actions로)
-      # web/ 폴더만 올린다. web/dev/(가짜 데이터)는 .gitignore라 저장소에 없다.
+      # 2026-12-14: 사이트는 Cloudflare Pages(https://ticket-please.pages.dev)로 옮겼다. 옛 주소에는 넘김 페이지(redirect/)만 올린다
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: redirect
       - id: deployment
         uses: actions/deploy-pages@v4

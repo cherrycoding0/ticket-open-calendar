@@ -1,7 +1,7 @@
 # 티켓 일정 모아보기 — 작업 컨텍스트
 
 ## 지금 구조 (2026-12-14 요약 — 새 세션은 이것부터)
-- 사이트 https://cherrycoding0.github.io/ticket-open-calendar/ (GitHub Pages, web/ 정적 파일, 해시 라우팅 #/show/<id>[?date=YYYY-MM-DD], #/admin). DB는 Supabase 기존 프로젝트 cherryplan-pixel-guestbook(서울) 공유 — 우리 테이블 외에는 손대지 않음. 프론트는 publishable 키만.
+- 사이트 https://ticket-please.pages.dev/ (Cloudflare Pages, 출력 폴더 web, 빌드 없음, main push마다 자동 배포 — 2026-12-14 GitHub Pages에서 이전; 옛 주소 https://cherrycoding0.github.io/ticket-open-calendar/ 는 pages.yml이 redirect/ 넘김 페이지만 배포해 해시 유지한 채 새 주소로 location.replace). 해시 라우팅 #/show/<id>[?date=YYYY-MM-DD], #/admin). DB는 Supabase 기존 프로젝트 cherryplan-pixel-guestbook(서울) 공유 — 우리 테이블 외에는 손대지 않음. 프론트는 publishable 키만.
 - 수집: NOL·티켓링크·URL 요청은 GitHub Actions collect.yml(하루 4번 KST 03:17·09:17·15:17·21:17, service 키는 secrets만). 멜론은 클라우드 IP가 423으로 막혀 개인 PC에서 `collector` `npm run collect:melon`(루트 .env, 6시간 가드, docs/melon-local.md·scripts/melon-collect.cmd).
 - 주요 기능: 월간 캘린더/날짜순 리스트/임박한 일정, 공연 상세(회차·예매처별 취소 마감·취소표 지점(관심 공연, refund_rules로 화면 계산, 수수료 괄호)·구글 캘린더 링크·.ics), 회차 딥링크·트윗용 복사, admin(Supabase Auth: 관심·숨기기·제목/일정 수정·URL 직접 추가·합치기 후보), 방문자 수, 찜·멜론 조회 1,000 이상 필터.
 - SQL은 supabase/migrations/ 순번대로(1~16차 모두 실행 완료). 새 테이블·컬럼은 RLS+GRANT 함께. js/css 바꾸면 index.html의 ?v= 올리기.
@@ -246,3 +246,7 @@
 - 방청 신청 공지 제외: 제목 /스페이스\s*공감|방청/이면 상세를 열지 않고, 본문 /방청 (신청|모집|권|객)|추첨 …/이고 티켓 가격 줄이 없으면 상세 뒤 제외. 둘 다 vendor_notices에 ok+"… → 저장 안 함" 메모(다음 실행 제외). 공연일을 못 읽었고 오픈 일시가 전부 30일 넘게 지난 공지도 같은 식으로 제외.
 - 공지 줄 머리글: 글자 사이 공백 허용("공 연 일 시"), 후보 공연일시/공연기간/공연일정/공연날짜/공연일자/공연일/일시/일정(장소: 공연장소/장소/공연장, 시간: 공연시간/시간), 줄 앞 기호 무시. 머리글이 없으면 본문에서 연도 있는 날짜가 든 첫 줄(오픈·예매·신청·접수 줄 제외). raw.body에 본문 앞 3000자 저장(원인 확인용 — 이전 공지는 raw에 when/time/venue 줄만 있어 본문 확인 불가).
 - 20차 SQL supabase/migrations/20261214000003_melon_audience.sql(사용자 실행): EBS 스페이스 공감 6건 shows.hidden + 공지 메모, 천둥구름(11783, 오픈 2026-02-23, 공연일시 줄 미검출로 회차 없음 → 지난 공연 추정) 숨김.
+
+## 호스팅 이전: Cloudflare Pages (2026-12-14)
+- 새 주소 https://ticket-please.pages.dev/ (루트 경로). web/의 경로는 전부 상대 경로(style.css, js/…)라 /ticket-open-calendar/ → / 변경에 영향 없음. 해시 라우팅·딥링크(detail.js siteBase = config.js SITE_URL)·.ics "사이트 상세" 링크·메일 링크 redirectTo(auth.js emailRedirectTo = SITE_URL) 모두 SITE_URL을 따르므로 config.js 한 곳만 바꿈. Supabase Redirect URLs에 새 주소 추가됨(사용자), Site URL은 그대로.
+- 옛 GitHub Pages: pages.yml이 redirect/(index.html·404.html, canonical 새 주소, location.replace(new + search + hash), noscript meta refresh)만 배포. 트리거 paths는 redirect/**·pages.yml. collect.yml 변경 없음. 버전 20261214d.

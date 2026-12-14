@@ -22,7 +22,7 @@ window.Auth = (() => {
     const { error } = await db.auth.signInWithPassword({ email, password });
     return error ? error.message : null;
   }
-  // 메일 링크 로그인(비밀번호 없을 때). Site URL(방명록용)은 건드리지 않고 redirectTo를 GitHub Pages 주소로 명시한다.
+  // 메일 링크 로그인(비밀번호 없을 때). Site URL(방명록용)은 건드리지 않고 redirectTo를 config.js SITE_URL(Cloudflare Pages 주소)로 명시한다.
   // Supabase는 redirectTo가 Redirect URLs 허용 목록에 있으면 그 주소로 돌려보낸다(없으면 Site URL로 떨어진다).
   const siteUrl = () => (window.APP_CONFIG || {}).SITE_URL || location.origin + location.pathname;
   async function signInOtp(email) {
