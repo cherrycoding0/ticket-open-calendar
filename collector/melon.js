@@ -40,6 +40,9 @@ const CACHE = opt("--cache", null);
 const ONLY = opt("--ids", "").split(",").map((s) => s.trim()).filter(Boolean);
 const FORCE = flag("--force");
 const PRODUCT_RE = /^https?:\/\/ticket\.melon\.com\/performance\/index\.htm\?(?:.*&)?prodId=(\d+)/i;
+// 방청 신청 공지 거르기(2026-12-14): 제목 "스페이스 공감"/"방청", 본문 "방청 신청/모집/추첨"(티켓 가격 줄이 없을 때)
+const AUDIENCE_TITLE = /스페이스\s*공감|방청/;
+const AUDIENCE_BODY = /방청\s*(신청|모집|권|객)|추첨\s*(신청|을\s*통해|으로)/;
 const log = (...a) => console.error("[melon]", ...a);
 const H = { "user-agent": tl.UA, "accept-language": "ko-KR,ko;q=0.9", referer: LIST_URL };
 
@@ -106,8 +109,12 @@ function parseNotice(html) {
     if (text) sched.push({ type, text });
   }
   const body = dec((html.match(/<div class="wrap_detailview_cont">([\s\S]*?)<!--\s*\/\/wrap_detailview_cont|<div class="wrap_detailview_cont">([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/) || [])[1] || html);
-  const line = (key) => (body.match(new RegExp(`${key}\\s*[:：]\\s*([^\\n]+)`)) || [])[1]?.trim() || null;
-  return { prodId, schedules: sched, when: line("공연\\s*일시") || line("공연\\s*기간"), time: line("공연\\s*시간"), venue: line("공연\\s*장소"), body };
+  // 줄 머리글은 "공연일시", "공연 일시", "공 연 일 시"처럼 글자 사이 공백이 섞인다 → 글자마다 \s* 허용. 여러 머리글 후보를 차례로
+  const line = (...keys) => { for (const k of keys) { const m = body.match(new RegExp(`(?:^|\\n)[^\\n가-힣A-Za-z0-9]*${[...k].join("\\s*")}\\s*[:：]\\s*([^\\n]+)`)); if (m?.[1]?.trim()) return m[1].trim(); } return null; };
+  let when = line("공연일시", "공연기간", "공연일정", "공연날짜", "공연일자", "공연일", "일시", "일정");
+  // 머리글이 없으면 본문에서 연도 있는 날짜가 든 첫 줄(오픈·예매·신청·접수 줄 제외)
+  if (!when) when = body.split("\n").map((l) => l.trim()).find((l) => /\d{4}\s*[년.]\s*\d{1,2}\s*[월.]\s*\d{1,2}/.test(l) && !/오픈|예매|신청|접수|마감|취소|환불|발권/.test(l)) || null;
+  return { prodId, schedules: sched, when, time: line("공연시간", "시간"), venue: line("공연장소", "장소", "공연장"), body };
 }
 
 // 공지 1건 → 우리 스키마 레코드 (ticketlink.buildRecords와 같은 모양: show, link, show_dates, schedules, notice, first_date/first_at)
@@ -174,7 +181,7 @@ function buildRecords(n, det) {
     vendor_id: VENDOR, vendor_notice_id: String(n.csoonId), title: tl.clean(n.title), notice_url: noticeUrl,
     badge, posted_at: n.reg_date, open_at: general?.starts_at || null,
     parse_status: warnings.some((x) => !/\(메모\)$|취소 마감 미확인/.test(x)) || !showDates.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null, // 메모·취소 마감 미확인만 있으면 ok
-    raw: { list: n, prodId: det?.prodId || null, schedules: det?.schedules || [], when: det?.when || null, time: det?.time || null, venue: det?.venue || null },
+    raw: { list: n, prodId: det?.prodId || null, schedules: det?.schedules || [], when: det?.when || null, time: det?.time || null, venue: det?.venue || null, body: (det?.body || "").slice(0, 3000) || null }, // 본문 앞부분도 저장(needs_review 원인 확인용)
   };
   const first = showDates[0];
   return { notice, show, link, show_dates: showDates.map(({ date, ...x }) => x), schedules, first_date: first?.date || null, first_at: first && !first.date_only ? first.starts_at : null, warnings };
@@ -210,10 +217,17 @@ async function main() {
     const existing = d ? await tl.loadExistingShows(d) : [];
     const decided = d && !DRY ? await tl.loadDecisions(d) : new Set();
     const results = [];
+    const skipNotice = async (n, rec, why) => { log(`제외 [${n.csoonId}] ${rec.show.title} — ${why}`); if (!DRY) await d.insert("vendor_notices", { ...rec.notice, parse_status: "ok", parse_error: `${why} → 저장 안 함` }).catch((e) => log("제외 기록 실패:", e.message)); };
     for (const n of fresh) {
+      // 방청 신청 공지(EBS 스페이스 공감 등)는 공연 티켓이 아니다: 제목으로 걸리면 상세도 열지 않는다
+      if (AUDIENCE_TITLE.test(n.title)) { await skipNotice(n, buildRecords(n, null), "방청 신청 공지(제목)"); continue; }
       const html = await fetchNotice(n.csoonId); // 공지 상세 1회
       const det = html ? parseNotice(html) : null;
       const rec = buildRecords(n, det);
+      if (det && AUDIENCE_BODY.test(det.body) && !/티켓\s*가격|가격\s*[:：]/.test(det.body)) { await skipNotice(n, rec, "방청·추첨 신청 공지(본문)"); continue; }
+      // 공연일을 못 읽었고 오픈 일시가 전부 30일 넘게 지났으면 지난 공연으로 본다(오래된 공지가 needs_review로 쌓이지 않게)
+      const opens = rec.schedules.map((s) => s.starts_at.slice(0, 10));
+      if (det && !rec.show_dates.length && opens.length && opens.every((x) => x < tl.kstDate(new Date(Date.now() - 30 * 864e3)))) { await skipNotice(n, rec, `공연일 미확인·오픈 ${opens.sort().pop()} 30일 넘게 지남`); continue; }
       // 공연일이 하나라도 오늘 이후면 저장. 공연일을 알았는데 전부 지났으면 저장하지 않고 vendor_notices에 "지남" 메모만(다음 실행에서 다시 열지 않게). 공연일을 못 읽었으면 저장(needs_review)
       const future = !rec.show_dates.length || rec.show_dates.some((x) => x.starts_at.slice(0, 10) >= today);
       if (det && !future) {
