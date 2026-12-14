@@ -65,7 +65,7 @@ window.DetailView = (() => {
       li.classList.remove("fee-down");
       const fee = li.querySelector(".fee-in"), main = li.querySelector(".row-main");
       if (!fee.offsetParent) continue; // 접힌 상자 안: 펼칠 때 다시 잰다
-      const ref = li.querySelector(".cc-dt") || li.querySelector(".kind-tag");
+      const ref = li.querySelector(".cc-dt") || li.querySelector(".kind-tag") || li.querySelector(".tags");
       // 칩(또는 날짜)과 괄호가 한 줄에 못 들어가거나, 칩 옆 날짜가 다음 줄로 밀리거나 칸을 넘치면 내린다
       const wrapped = top(fee) > top(ref) + 4 || fee.getClientRects().length > 1 || (!li.querySelector(".cc-dt") && top(main) > top(ref) + 4);
       // 괄호 때문에 구글 캘린더 링크가 다음 줄로 밀리는 경우도(내리면 한 줄에 들어갈 때)
@@ -111,6 +111,7 @@ window.DetailView = (() => {
       const p = li.querySelector(".pick"); if (p) { p.disabled = true; delete p.dataset.id; }
       const g = li.querySelector(".gcal"); if (g) { g.removeAttribute("href"); g.setAttribute("aria-disabled", "true"); g.classList.add("disabled"); }
       li.querySelector(".kind-tag:not(.genre)")?.classList.add("past");
+      li.querySelectorAll(".tags").forEach((t) => t.classList.add("past")); // 예매처 뱃지도 회색
     }
     // 지난 일정 정리(오늘·지금 기준, 렌더할 때마다 다시 계산): 일부만 지난 묶음은 지난 줄을 묶음 맨 아래로,
     // 모두 지난 묶음은 화면 맨 아래 "지난 일정" 접힌 상자로 옮긴다
@@ -174,11 +175,11 @@ window.DetailView = (() => {
       for (const it of pastLast(list)) {
         const li = document.createElement("li");
         li.className = "row";
-        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"><span class="k-label"></span>${feeIn(it)}</span><span class="row-main"><span class="nw d-date"></span>${isPast(it) ? END : ""}${vTag(it.vendorName)}${feeSub(it)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-refund_point"><span class="k-label"></span>${feeIn(it)}</span><span class="row-main"><span class="nw d-date"></span>${isPast(it) ? END : ""}${feeSub(it)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
         li.querySelector(".k-label").textContent = it.label;
+        li.querySelector(".kind-tag").prepend(Data.tags(it, { kind: false })); // 예매처 테두리 뱃지
         li.querySelector(".d-date").textContent = shortDay(it);
         setFee(li, it);
-        setV(li, it.vendorName);
         if (isPast(it)) markPast(li);
         else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
         gl.appendChild(li);
@@ -216,7 +217,8 @@ window.DetailView = (() => {
       const li = document.createElement("li");
       li.className = "row date-row";
       const c = cancelByDate.get(d.showDateId);
-      li.innerHTML = `<span class="kind-tag kind-show_date">공연일</span><span class="row-main"><span class="nw d-date"></span> <span class="nw d-time"></span>${isPast(d) ? END : ""}</span><span class="date-line2"><span class="row-sub"></span><button class="btn small copy-link" type="button" title="이 회차 딥링크 복사">이 회차 링크 복사</button><a class="link gcal" target="_blank" rel="noopener">캘린더</a></span>`;
+      li.innerHTML = `<span class="row-main"><span class="nw d-date"></span> <span class="nw d-time"></span>${isPast(d) ? END : ""}</span><span class="date-line2"><span class="row-sub"></span><button class="btn small copy-link" type="button" title="이 회차 딥링크 복사">이 회차 링크 복사</button><a class="link gcal" target="_blank" rel="noopener">캘린더</a></span>`;
+      li.prepend(Data.tags(d)); // 무색 "공연일" 뱃지
       li.querySelector(".d-date").textContent = fmtDay(d.dateKey); li.querySelector(".d-time").textContent = d.time;
       if (isPast(d)) markPast(li); else li.querySelector(".gcal").href = gcalUrl(d, show, dateOf);
       li.querySelector(".copy-link").onclick = (e) => copyText(deepLink(show, d.dateKey), e.currentTarget);
@@ -251,12 +253,12 @@ window.DetailView = (() => {
           const li = document.createElement("li");
           li.className = "row cc-row";
           const past = isPast(it), d = showOf(it);
-          li.innerHTML = `<input type="checkbox" class="pick" /><span class="dd-badge${nextCancel && it.id === nextCancel.id ? " next" : ""}"></span><span class="row-main"><span class="cc-when"><span class="nw cc-dt"></span>${feeIn(it)}${isMorning(it) ? `<span class="am-tag">오전 마감</span>` : ""}${past ? END : ""}</span>${feeSub(it)}<span class="cc-sub"><span class="cc-show"></span>${vTag(it.vendorName)}</span></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+          li.innerHTML = `<input type="checkbox" class="pick" /><span class="dd-badge${nextCancel && it.id === nextCancel.id ? " next" : ""}"></span><span class="row-main"><span class="cc-when"><span class="nw cc-dt"></span>${feeIn(it)}${isMorning(it) ? `<span class="am-tag">오전 마감</span>` : ""}${past ? END : ""}</span>${feeSub(it)}<span class="cc-sub"><span class="cc-show"></span></span></span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
           li.querySelector(".dd-badge").textContent = past ? "종료" : ddayOf(it);
           li.querySelector(".cc-dt").textContent = shortDay(it);
           setFee(li, it);
           li.querySelector(".cc-show").textContent = d ? `${shortDay(d)} 공연` : "회차 미연결";
-          setV(li, it.vendorName);
+          li.querySelector(".cc-sub").prepend(Data.tags(it)); // 예매처 뱃지 + 취소 마감 뱃지
           if (past) markPast(li);
           else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
           if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);
@@ -273,10 +275,9 @@ window.DetailView = (() => {
       for (const it of part) {
         const li = document.createElement("li");
         li.className = "row";
-        li.innerHTML = `<input type="checkbox" class="pick" /><span class="kind-tag kind-${it.kind}"></span><span class="row-main"><span class="nw d-long"></span><span class="nw d-short"></span> <span class="nw d-time"></span>${isPast(it) ? END : ""}${vTag(it.vendorName)}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+        li.innerHTML = `<input type="checkbox" class="pick" /><span class="row-main"><span class="nw d-long"></span><span class="nw d-short"></span> <span class="nw d-time"></span>${isPast(it) ? END : ""}</span><a class="link gcal" target="_blank" rel="noopener">구글 캘린더<span class="d-long">에 추가</span></a>`;
+        li.querySelector(".pick").after(Data.tags(it)); // 예매처 뱃지 + 종류 테두리 뱃지
         li.querySelector(".d-long").textContent = fmtDay(it.dateKey); li.querySelector(".d-short").textContent = shortDay({ dateKey: it.dateKey, dateOnly: true }); li.querySelector(".d-time").textContent = it.time;
-        li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
-        setV(li, it.vendorName);
         if (isPast(it)) markPast(li);
         else { li.querySelector(".pick").dataset.id = it.id; pickable.set(it.id, it); li.querySelector(".gcal").href = gcalUrl(it, show, dateOf); }
         if (isAdmin && admin) AdminUI.itemRow(li, it, dates, admin);

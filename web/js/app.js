@@ -6,7 +6,7 @@
   const state = {
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
-    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: false, favOnly: false, showHidden: false, // 2026-12-14: 두 필터 모두 기본 꺼짐(저장값 없음 — 상태는 메모리뿐)
+    q: "", kinds: new Set(Data.KIND_ORDER), vendors: null, pinnedOnly: false, favOnly: false, showHidden: false, // 2026-12-14: 두 필터 모두 기본 꺼짐(저장값 없음 — 상태는 메모리뿐)
     data: null, selectedDay: todayKey, // 모바일 점 캘린더에서 고른 날짜(기본 오늘)
   };
   const compact = () => window.matchMedia("(max-width: 767px)").matches;
@@ -16,10 +16,12 @@
   function filtered() {
     const q = state.q.trim().toLowerCase();
     return state.data.items.filter((it) =>
-      state.kinds.has(it.kind) && (!state.vendor || it.vendorId === state.vendor) && (!q || it.title.toLowerCase().includes(q))
+      state.kinds.has(it.kind) && vendorOn(it) && (!q || it.title.toLowerCase().includes(q))
       && (!state.pinnedOnly || (it.pinned ?? 0) >= PINNED_MIN || (it.views ?? 0) >= PINNED_MIN) && (!state.favOnly || it.fav));
   }
 
+  // 예매처 버튼(켜고 끄기). 예매처가 없는 항목은 항상 보인다. 취소표 지점은 예매처가 여럿이면 하나라도 켜져 있으면 보인다
+  const vendorOn = (it) => { const vs = it.vendorIds || (it.vendorId ? [it.vendorId] : []); return !vs.length || !state.vendors || vs.some((v) => state.vendors.has(v)); };
   function renderKindFilters() {
     const box = $("#kind-filters");
     box.replaceChildren(...Data.KIND_ORDER.map((k) => {
@@ -28,9 +30,18 @@
       b.onclick = () => { state.kinds.has(k) ? state.kinds.delete(k) : state.kinds.add(k); b.classList.toggle("on"); render(); };
       return b;
     }));
-    const sel = $("#vendor-filter");
-    for (const v of state.data.vendors) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.active ? v.name : `${v.name.replace(/ 티켓$/, "")} (준비 중)`; o.disabled = !v.active; sel.appendChild(o); } // 비활성 예매처(YES24)는 회색·선택 불가
-    sel.onchange = () => { state.vendor = sel.value; render(); };
+    // 예매처: 색 버튼(NOL 파랑·멜론 초록·티링 빨강), 비활성 예매처(YES24)는 "준비 중" 회색 비활성
+    const vbox = $("#vendor-filters"); vbox.replaceChildren();
+    if (!state.vendors) state.vendors = new Set(state.data.vendors.filter((v) => v.active).map((v) => v.id));
+    for (const v of state.data.vendors) {
+      const b = document.createElement("button"); b.type = "button";
+      const short = Data.VENDOR_SHORT[v.id] || v.name;
+      b.className = `chip-toggle vendor-toggle v-${v.id}` + (v.active && state.vendors.has(v.id) ? " on" : "");
+      b.textContent = v.active ? short : `${short} 준비 중`; b.title = v.name; b.disabled = !v.active;
+      b.setAttribute("aria-pressed", String(v.active && state.vendors.has(v.id)));
+      b.onclick = () => { state.vendors.has(v.id) ? state.vendors.delete(v.id) : state.vendors.add(v.id); const on = state.vendors.has(v.id); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); render(); };
+      vbox.appendChild(b);
+    }
     const pin = $("#pinned-filter");
     pin.textContent = `찜·조회 ${PINNED_MIN.toLocaleString()} 이상`;
     pin.title = `NOL 찜 ${PINNED_MIN.toLocaleString()}명 이상 또는 멜론 공지 조회 ${PINNED_MIN.toLocaleString()}회 이상`;
@@ -89,11 +100,11 @@
     ol.replaceChildren(...list.map(({ first: it, rest }) => {
       const li = document.createElement("li");
       const days = Math.round((new Date(it.dateKey) - new Date(todayKey)) / 864e5);
-      li.innerHTML = `<span class="dday ${days <= 1 ? "soon" : ""}"></span><div><div class="u-title"></div><div class="u-sub"><span class="kind-tag kind-${it.kind}"></span><span class="when"></span><span class="rest muted"></span></div></div>`;
+      li.innerHTML = `<span class="dday ${days <= 1 ? "soon" : ""}"></span><div><div class="u-title"></div><div class="u-sub"><span class="when"></span><span class="rest muted"></span></div></div>`;
       li.querySelector(".dday").textContent = days === 0 ? "D-day" : `D-${days}`;
       li.querySelector(".u-title").textContent = it.title;
-      li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
-      li.querySelector(".when").textContent = `${it.dateKey.slice(5).replace("-", "/")}${it.time ? " " + it.time : ""}${it.vendorName ? " · " + it.vendorName : ""}`;
+      li.querySelector(".u-sub").prepend(Data.tags(it)); // 예매처 뱃지 + 종류 뱃지
+      li.querySelector(".when").textContent = `${it.dateKey.slice(5).replace("-", "/")}${it.time ? " " + it.time : ""}`;
       li.querySelector(".rest").textContent = rest ? ` 외 ${rest}건` : "";
       li.onclick = () => openShow(it.showId);
       return li;

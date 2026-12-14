@@ -3,6 +3,25 @@ window.Data = (() => {
   const KIND_LABEL = { presale: "선예매", general: "일반예매", cancel_deadline: "취소 마감", show_date: "공연일", refund_point: "취소표 지점" };
   // 취소표 지점(refund_point)은 DB에 없고, 관심 공연에 한해 화면에서 refund_rules로 계산한다(refundPoints)
   const KIND_ORDER = ["presale", "general", "cancel_deadline", "show_date", "refund_point"];
+  // 2026-12-14 칩 색 기준은 예매처(NOL 파랑·멜론 초록·티링 빨강), 종류는 테두리 뱃지. 색만으로 구분하지 않도록 예매처 글자 뱃지를 항상 붙인다
+  const VENDOR_SHORT = { nol: "NOL", melon: "멜론", ticketlink: "티링", yes24: "YES24" };
+  const ALARM = `<svg class="alarm" viewBox="0 0 24 24" width="10" height="10" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 9v4.2l2.6 1.6M4.5 5.5l3-2.5M19.5 5.5l-3-2.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  // 뱃지 묶음 <span class="tags">: [예매처 뱃지…][종류 뱃지]. 공연일은 예매처 없이 회색 "공연일", 취소표 지점은 예매처 테두리 뱃지, 취소 마감은 진한 뱃지+알람
+  function tags(it, { kind = true } = {}) {
+    const box = document.createElement("span"); box.className = "tags";
+    if (it.kind !== "show_date") for (const v of it.vendorIds || (it.vendorId ? [it.vendorId] : [])) {
+      const b = document.createElement("b"); b.className = `vb v-${v}` + (it.kind === "refund_point" ? " outline" : ""); b.textContent = VENDOR_SHORT[v] || v; b.title = it.vendorName || ""; box.appendChild(b);
+    }
+    if (kind) {
+      const k = document.createElement("span"); k.className = `kb kb-${it.kind}`;
+      if (it.kind === "cancel_deadline") { k.innerHTML = ALARM; k.appendChild(document.createTextNode("취소 마감")); }
+      else k.textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : KIND_LABEL[it.kind] || it.kind;
+      box.appendChild(k);
+    }
+    return box;
+  }
+  // 칩·카드에 붙일 예매처 색 클래스(취소표 지점·공연일은 예매처 색을 쓰지 않는다)
+  const vendorClass = (it) => (it.vendorId && it.kind !== "show_date" && it.kind !== "refund_point" ? ` v-${it.vendorId}` : "");
   const TZ = "Asia/Seoul";
 
   let client = null;
@@ -125,6 +144,7 @@ window.Data = (() => {
     return [...out.entries()].map(([k, { rule, p, vendors, rules: vr }]) => {
       const it = mk(s, { id: "r:" + s.id + ":" + k, kind: "refund_point", starts_at: p.dateOnly ? kstIso(p.key) : kstIso(p.key, p.hhmm), date_only: p.dateOnly, label: rule.label, vendor_id: vendors[0], show_date_id: p.showDateId || null }, vendorName);
       it.vendorName = vendors.map((v) => vendorName[v] || v).join(", ");
+      it.vendorIds = vendors; // 예매처 뱃지·예매처 필터용
       it.time = p.dateOnly ? "" : p.hhmm; // 수수료 구간 지점은 날짜만 ("시간 미정" 문구 없음)
       it.line1 = (p.dateOnly ? "" : p.hhmm + " ") + rule.label;
       it.ruleKey = rule.rule_key; // 구글 캘린더 설명 문구용
@@ -154,5 +174,5 @@ window.Data = (() => {
     return same ? `수수료 ${f[0].fee}` : f.map((x) => `${x.vendor} 수수료 ${x.fee}`).join(" · ");
   }
 
-  return { load, rebuild, feeLabel, build, refundPoints, client: sb, KIND_LABEL, KIND_ORDER, dateKey, timeStr, kstLocal, fromKstLocal, TZ };
+  return { load, rebuild, feeLabel, build, refundPoints, tags, vendorClass, VENDOR_SHORT, client: sb, KIND_LABEL, KIND_ORDER, dateKey, timeStr, kstLocal, fromKstLocal, TZ };
 })();

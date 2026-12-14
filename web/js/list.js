@@ -50,12 +50,12 @@ window.ListView = (() => {
 
   function card(it, past, onOpenShow) {
     const b = document.createElement("button");
-    b.className = "card" + (past ? " past" : "");
-    b.innerHTML = `<span class="card-time"></span><span class="card-main"><span class="card-title"></span><span class="card-sub"><span class="kind-tag kind-${it.kind}"></span><span class="card-vendor"></span></span></span>`;
+    b.className = "card kind-" + it.kind + Data.vendorClass(it) + (past ? " past" : "");
+    b.innerHTML = `<span class="card-time"></span><span class="card-main"><span class="card-title"></span><span class="card-sub"><span class="card-label"></span></span></span>`;
     b.querySelector(".card-time").textContent = it.time || "";
     b.querySelector(".card-title").textContent = it.title;
-    b.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
-    b.querySelector(".card-vendor").textContent = it.vendorName || "";
+    b.querySelector(".card-sub").prepend(Data.tags(it)); // 예매처 뱃지 + 종류 뱃지(예매처 이름 글자는 뱃지로 대신)
+    b.querySelector(".card-label").textContent = it.kind === "refund_point" && it.label ? it.label : "";
     b.onclick = () => onOpenShow(it.showId);
     return b;
   }

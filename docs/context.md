@@ -221,3 +221,11 @@
 - 파서: ticketlink.findTimes에 AM/PM, 같은 문장 안 "오후" 이어받기("오후 1시, 5시"→13:00·17:00), "1시간" 제외. nol.parsePlayTimeLine(line, baseYear): 연도 없는 날짜·M.D·한 줄 여러 날짜/시각, "~" 범위는 시작만, 예매·마감·입장·취소 줄 제외, 해 넘김 보정. melon은 한 날짜 여러 시각. nol.writeRecords는 시각이 생긴 날짜의 시간 미정 행을 새 행 대신 채운다.
 - 재확인 tl.recheckTimeless(d, {vendor, limit 10, fetchRec}): 그 예매처 링크 공연 중 미래 date_only 회차가 있고 shows.time_checked_at이 없거나 24시간 지난 것(17차 SQL supabase/migrations/20261214000000_time_checked.sql, 사용자 실행 필요 — 실행 전엔 "재확인 생략" 로그만). NOL·멜론은 상품 페이지 1회(2초 간격), 티켓링크는 같은 실행에서 이미 읽은 공지 목록을 다시 파싱(추가 요청 0, 목록에서 내려간 공지는 "원문 없음"). 채운 회차는 time_source=vendor, 그 회차의 computed 취소 마감 갱신/추가. locked 회차·admin 수정 일정은 그대로. 결과와 무관하게 time_checked_at 갱신.
 - 화면: 시간 미정 회차는 시각 자리를 비우고 칩 머리글 "공연일"(data.js time ""/line1). 버전 20261214b. 표본 추가: nol-product-26017652/26017641, melon-notice-13493, melon-product-214526, p26017515/26017609/26017681(dry-run 캐시).
+
+## 칩 색 기준: 예매처 (2026-12-14, 표시만)
+- 강도: 최종 취소 마감 > 예매 > 취소표 지점 > 공연일. 색만으로 구분하지 않도록 예매처 글자 뱃지(NOL·멜론·티링)를 모든 예매처 일정 칩 앞에 붙인다(Data.tags(it), Data.vendorClass(it), Data.VENDOR_SHORT).
+- CSS: `.v-nol/.v-melon/.v-ticketlink`가 `--vc`(진한 색)·`--vbg`(연한 배경)를 준다. `.chip`·`.card`는 `--vbg` 배경 + `--vc` 글자, `.vb` 예매처 뱃지(진한 배경), `.kb` 종류 테두리 뱃지. 취소 마감: `.chip/.card.kind-cancel_deadline` 2.5px 테두리 + `.kb-cancel_deadline` 진한 뱃지·알람. 취소표 지점: 연한 주황(`--refund-bg`) + `.vb.outline`. 공연일: 흰 배경·회색 테두리·회색 글자, 예매처 뱃지 없음. 지난 일정: `.past`/`.row.is-past` 안 뱃지까지 회색.
+- 캘린더 칩 1줄: [예매처][종류] 시각 — l1이 flex라 시각은 항상 보이고 종류 뱃지만 줄임표. 취소표 지점 칩은 종류 뱃지 대신 규칙 라벨. 1280에서 취소 마감 칩이 잘리지 않도록 칩 안 여백을 줄였다(padding 3px 4px, 취소 마감 2px 3px).
+- 필터 줄: 예매처 `<select>` → `#vendor-filters` 색 버튼(켜고 끄기, state.vendors Set, 예매처 없는 항목은 항상 보임, 취소표 지점은 예매처 하나라도 켜져 있으면 보임). YES24는 "YES24 준비 중" 회색 비활성. 종류 필터는 회색 테두리 버튼.
+- 모바일 점: 종류별 유지, 색만: 예매 회색, 취소 마감 빨강 테두리 점, 취소표 지점 주황, 공연일 회색 테두리 점.
+- 리스트 카드·임박한 일정·상세 줄은 예매처 이름 글자(card-vendor, v-name) 대신 뱃지. 버전 20261214c.

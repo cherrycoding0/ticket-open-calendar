@@ -79,10 +79,12 @@ window.Calendar = (() => {
   function chip(it, now, onOpenShow) {
     const b = document.createElement("button");
     const past = it.at < now && !(it.dateOnly && it.dateKey >= Data.dateKey(now));
-    b.className = "chip kind-" + it.kind + (past ? " past" : "");
+    b.className = "chip kind-" + it.kind + Data.vendorClass(it) + (past ? " past" : "");
     b.title = `${it.title}\n${it.line1}${it.vendorName ? " · " + it.vendorName : ""}`;
-    b.innerHTML = `<div class="l1"></div><div class="l2"></div>`;
-    b.querySelector(".l1").textContent = it.line1;
+    b.innerHTML = `<div class="l1"><span class="l1-text"></span></div><div class="l2"></div>`;
+    const l1 = b.querySelector(".l1");
+    l1.prepend(Data.tags(it, { kind: it.kind !== "refund_point" })); // 취소표 지점은 종류 뱃지 대신 규칙 라벨
+    l1.querySelector(".l1-text").textContent = it.kind === "refund_point" ? [it.time, it.label].filter(Boolean).join(" ") : it.time;
     b.querySelector(".l2").textContent = it.title;
     b.onclick = () => onOpenShow(it.showId);
     return b;
