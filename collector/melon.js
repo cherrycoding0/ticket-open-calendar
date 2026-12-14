@@ -146,8 +146,8 @@ function buildRecords(n, det) {
     if (!dates.length) warnings.push(`공연일시 해석 실패: "${det.when}"`);
     if (!times.length) warnings.push("공연 시각 없음 → 시각 미정");
     else if (!/오전|오후|낮|저녁|밤|PM|AM/i.test(timeSrc) && +times[0].slice(0, 2) <= 11) warnings.push(`공연 시각 오전/오후 불명확: "${timeSrc.trim()}"`);
-    for (const date of dates) showDates.push(times.length ? { date, starts_at: `${date}T${times[0]}:00${KST}`, date_only: false } : { date, starts_at: `${date}T00:00:00${KST}`, date_only: true });
-    if (dates.length > 1 && times.length) warnings.push("여러 날짜에 첫 시각만 적용");
+    for (const date of dates) { if (!times.length) showDates.push({ date, starts_at: `${date}T00:00:00${KST}`, date_only: true }); else for (const t of [...new Set(times)]) showDates.push({ date, starts_at: `${date}T${t}:00${KST}`, date_only: false }); }
+    if (dates.length > 1 && times.length) warnings.push("여러 날짜에 같은 시각 적용");
   } else warnings.push("공연일시 없음");
   warnings.push("취소 마감 미확인(멜론 규정 없음)"); // 예매처별 취소 마감은 비운다
 
@@ -210,6 +210,12 @@ async function main() {
     }
     if (DRY) console.log(JSON.stringify(results.map(({ notice, warnings, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
     if (!DRY) await processUrlRequests(d, existing);
+    // 시간 미정 재확인: 상품 페이지(공연시간 문구)를 다시 읽는다. 최대 10개, 하루 1번, 2초 간격(fetchText)
+    if (!DRY) await tl.recheckTimeless(d, { vendor: VENDOR, limit: 10, log, fetchRec: async (show, link) => {
+      const pid = link.vendor_product_id || (link.product_url.match(/prodId=(\d+)/) || [])[1]; if (!pid) return null;
+      const { n, det } = parseProduct(await fetchProduct(pid), pid);
+      return buildRecords(n, det);
+    } });
     if (!DRY) await updateViews(d, all);
     if (!DRY) {
       await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });

@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { findTimes, recheckTimeless } from "./ticketlink.js"; // 시각 문구 파서·시간 미정 재확인 공용
 
 const LIST_URL = "https://nol.yanolja.com/ticket/display/upcoming";
 const LIST_FETCH_URL = LIST_URL + "?genre=concert"; // 서버가 장르 필터를 지원함 (콘서트+팬미팅)
@@ -137,25 +138,38 @@ function parseProduct(html) {
   };
 }
 
-// "2027년 1월 22일(금) 7PM(KST)" / "19:00" / "오후 7시" 한 줄 → {date, iso, dateOnly}
-function parsePlayTimeLine(line) {
-  const d = line.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
-  if (!d) return null;
-  const rest = line.slice(d.index + d[0].length);
-  let hh = null, mm = 0, t;
-  if ((t = rest.match(/(\d{1,2})\s*:\s*(\d{2})/))) { hh = +t[1]; mm = +t[2]; }
-  else if ((t = rest.match(/(\d{1,2})\s*(AM|PM)/i))) { hh = +t[1] % 12 + (t[2].toUpperCase() === "PM" ? 12 : 0); }
-  else if ((t = rest.match(/(오전|오후)\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/))) { hh = +t[2] % 12 + (t[1] === "오후" ? 12 : 0); mm = +(t[3] || 0); }
-  else if ((t = rest.match(/(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/))) { hh = +t[1]; mm = +(t[2] || 0); }
-  const date = `${d[1]}-${d[2].padStart(2, "0")}-${d[3].padStart(2, "0")}`;
-  if (hh === null) return { date, iso: `${date}T00:00:00${KST}`, dateOnly: true };
-  return { date, iso: `${date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00${KST}`, dateOnly: false };
+// playTimeInfo 한 줄 → [{date, iso, dateOnly}]. 날짜는 "2027년 1월 22일(금)" / "12월 27일(일)"(연도 없음 → 공연기간 연도) / "5.1(토)".
+// 시각은 "7PM(KST)" / "2PM / 6PM" / "19:00" / "오후 7시" / "17시" 여러 개 가능(findTimes). 한 줄에 날짜가 여럿이면 각 날짜 뒤의 시각을 쓴다
+function parsePlayTimeLine(line, baseYear) {
+  const out = [];
+  const re = /(?:(\d{4})\s*[년.]\s*)?(\d{1,2})\s*[월.]\s*(\d{1,2})\s*일?/g;
+  const ms = [...line.matchAll(re)].filter((m) => +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31);
+  for (let i = 0; i < ms.length; i++) {
+    const m = ms[i];
+    let year = m[1] ? +m[1] : baseYear;
+    if (!year) continue;
+    const date = `${year}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`;
+    // 날짜 뒤 ~ 다음 날짜 앞. "19:00 ~ 22:55" 같은 범위는 시작 시각만
+    const rest = line.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : undefined).split(/[~∼〜]/)[0];
+    const times = [...new Set(findTimes(rest.replace(/\(\s*[월화수목금토일]\s*\)/g, "")))];
+    if (!times.length) out.push({ date, iso: `${date}T00:00:00${KST}`, dateOnly: true });
+    else for (const t of times) out.push({ date, iso: `${date}T${t}:00${KST}`, dateOnly: false });
+  }
+  return out;
 }
 
 // 회차 목록: playTimeInfo 파싱 → 실패하면 공연기간의 날짜마다 시각 미정 회차
 function buildShowDates(p) {
-  const lines = (p.playTimeInfo || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  const parsed = lines.map(parsePlayTimeLine).filter(Boolean);
+  let lines = (p.playTimeInfo || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  // 예매 마감·입장·취소 안내 줄은 공연 시각이 아니다. 공연 줄이 따로 있으면 그 줄만 쓴다
+  const noise = (l) => /예매|마감|입장|취소|오픈|환불/.test(l);
+  if (lines.some((l) => /공연/.test(l) && !noise(l))) lines = lines.filter((l) => /공연/.test(l) && !noise(l));
+  else lines = lines.filter((l) => !noise(l));
+  const baseYear = p.playStartDate ? +p.playStartDate.slice(0, 4) : new Date().getFullYear();
+  let parsed = lines.flatMap((l) => parsePlayTimeLine(l, baseYear));
+  parsed = parsed.filter((x, i) => parsed.findIndex((y) => y.iso === x.iso) === i); // 같은 시각 중복 제거
+  // 연도 없는 날짜가 공연기간 시작보다 앞이면(해 넘김) 다음 해로
+  if (p.playStartDate) parsed = parsed.map((x) => (x.date < p.playStartDate && !/\d{4}\s*[년.]/.test(p.playTimeInfo || "") ? { ...x, date: String(+x.date.slice(0, 4) + 1) + x.date.slice(4), iso: String(+x.iso.slice(0, 4) + 1) + x.iso.slice(4) } : x));
   if (parsed.length) return { dates: parsed, source: "playTimeInfo" };
   const out = [];
   if (p.playStartDate && p.playEndDate) {
@@ -265,7 +279,20 @@ async function writeRecords(d, rec) {
   const current = await d.select("show_dates", `select=id,starts_at,date_only,locked&show_id=eq.${showId}`);
   for (const r of current) { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); }
   const lockedDays = new Set(current.filter((r) => r.locked).map((r) => kstDate(r.starts_at))); // admin이 고친 회차(7차 SQL locked)는 덮어쓰지 않는다
-  const toUpsert = rec.show_dates.filter((x) => !lockedDays.has(kstDate(x.starts_at))).filter((x) => !(x.date_only && dateIds.has(kstDate(x.starts_at))));
+  const toUpsert = [];
+  for (const x of rec.show_dates) {
+    const day = kstDate(x.starts_at);
+    if (lockedDays.has(day)) continue;
+    if (x.date_only) { if (!dateIds.has(day)) toUpsert.push(x); continue; }
+    // 시각이 생긴 날짜에 시간 미정 행이 있으면 새 행을 만들지 않고 그 행을 채운다(재확인·재수집 때 중복 방지)
+    const blank = current.find((r) => r.date_only && !r.locked && !r._filled && kstDate(r.starts_at) === day);
+    if (blank && !dateIds.has(new Date(x.starts_at).getTime())) {
+      await d.update("show_dates", `id=eq.${blank.id}`, { starts_at: x.starts_at, date_only: false, time_source: null });
+      blank._filled = true; blank.starts_at = x.starts_at; blank.date_only = false; dateIds.set(new Date(x.starts_at).getTime(), blank.id);
+      continue;
+    }
+    toUpsert.push(x);
+  }
   if (toUpsert.length) {
     const rows = await d.upsert("show_dates", toUpsert.map((x) => ({ ...x, show_id: showId })), "show_id,starts_at");
     for (const r of rows) { dateIds.set(new Date(r.starts_at).getTime(), r.id); if (!dateIds.has(kstDate(r.starts_at))) dateIds.set(kstDate(r.starts_at), r.id); }
@@ -323,6 +350,12 @@ async function main() {
       if (DRY) { try { rec.pinned_count = await fetchPinnedCount(n.goods_code); } catch (e) { rec.pinned_count_error = e.message; } }
       results.push(rec);
     }
+    // 시간 미정 재확인: 공연일이 안 지난 시간 미정 공연의 상품 페이지를 다시 읽는다(최대 10개, 하루 1번, 2초 간격은 fetchHtml이 지킴)
+    if (d) await recheckTimeless(d, { vendor: VENDOR, limit: 10, log, fetchRec: async (show, link) => {
+      const code = link.vendor_product_id || (link.product_url.match(/products\/(\d+)/) || [])[1];
+      const p = parseProduct(await fetchHtml(PRODUCT_URL(code), `p${code}.html`));
+      return buildRecords({ id: `recheck-${code}`, title: show.title, goods_code: code, ticket_dates: [] }, p, cancelRules);
+    } });
     if (d) await refreshPinnedCounts(d);
     if (DRY) console.log(JSON.stringify(results.map(({ notice, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
     if (d) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });

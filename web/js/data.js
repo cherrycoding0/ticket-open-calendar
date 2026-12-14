@@ -137,12 +137,12 @@ window.Data = (() => {
     const at = new Date(x.starts_at);
     return {
       id: x.id, showId: show.id, showDateId: x.show_date_id || null, title: (show.hidden ? "(숨김) " : "") + (show.is_favorite ? "★ " : "") + (show.title || `(제목 없음) ${show.venue || ""}`.trim()), fav: !!show.is_favorite, venue: show.venue, pinned: show.pinned_count ?? null, views: show.melon_views ?? null, kind: x.kind, label: x.label || null,
-      at, dateKey: dateKey(at), time: x.date_only ? "시간 미정" : timeStr(at), dateOnly: !!x.date_only,
+      at, dateKey: dateKey(at), time: x.date_only ? "" : timeStr(at), dateOnly: !!x.date_only, // 시간 미정은 시각 자리를 비운다
       vendorId: x.vendor_id, vendorName: vendorName[x.vendor_id] || x.vendor_id || "",
       kindLabel: KIND_LABEL[x.kind] || x.kind,
       // 칩 1줄째: "시각 + 종류" (선예매는 라벨로 구분)
       // 취소 마감은 예매처마다 따로 풀리므로 라벨에 예매처 이름을 붙인다
-      line1: (x.date_only ? "시간 미정" : timeStr(at)) + " " + (x.kind === "presale" && x.label ? x.label : KIND_LABEL[x.kind]) + (x.kind === "cancel_deadline" && x.vendor_id ? ` · ${vendorName[x.vendor_id] || x.vendor_id}` : ""),
+      line1: (x.date_only ? "" : timeStr(at) + " ") + (x.kind === "presale" && x.label ? x.label : KIND_LABEL[x.kind]) + (x.kind === "cancel_deadline" && x.vendor_id ? ` · ${vendorName[x.vendor_id] || x.vendor_id}` : ""),
     };
   }
 

@@ -93,7 +93,7 @@
       li.querySelector(".dday").textContent = days === 0 ? "D-day" : `D-${days}`;
       li.querySelector(".u-title").textContent = it.title;
       li.querySelector(".kind-tag").textContent = it.kind === "presale" && it.label ? `선예매·${it.label}` : it.kindLabel;
-      li.querySelector(".when").textContent = `${it.dateKey.slice(5).replace("-", "/")} ${it.time}${it.vendorName ? " · " + it.vendorName : ""}`;
+      li.querySelector(".when").textContent = `${it.dateKey.slice(5).replace("-", "/")}${it.time ? " " + it.time : ""}${it.vendorName ? " · " + it.vendorName : ""}`;
       li.querySelector(".rest").textContent = rest ? ` 외 ${rest}건` : "";
       li.onclick = () => openShow(it.showId);
       return li;

@@ -88,19 +88,71 @@ function findDates(s) {
   return out;
 }
 
-// "17시" / "오후 5시" / "17:00" / "19시 30분" → "HH:MM" 목록
+// "17시" / "오후 5시" / "17:00" / "19시 30분" / "6PM" / "2PM / 6PM (KST)" / "오후 1시, 5시"(오후가 뒤 시각에도 이어짐) → "HH:MM" 목록. "1시간"은 시각 아님
 function findTimes(s) {
   const out = [];
-  const re = /(오전|오후|낮|저녁|밤)?\s*(\d{1,2})\s*(?::\s*(\d{2})|시(?:\s*(\d{1,2})\s*분)?)/g;
-  let m;
+  const re = /(오전|오후|낮|저녁|밤)?\s*(\d{1,2})(?:\s*:\s*(\d{2})(?:\s*([AP]M)\b)?|\s*([AP]M)\b|\s*시(?!간)(?:\s*(\d{1,2})\s*분)?)/gi;
+  let m, carry = null; // 같은 문장 안에서 앞의 오전/오후를 뒤의 맨 숫자 시각에 이어 적용
   while ((m = re.exec(s))) {
-    let hh = +m[2]; const mm = +(m[3] ?? m[4] ?? 0);
+    let hh = +m[2]; const mm = +(m[3] ?? m[6] ?? 0);
+    const ap = (m[4] || m[5] || "").toUpperCase();
     if (hh > 24 || mm > 59) continue;
-    if ((m[1] === "오후" || m[1] === "저녁" || m[1] === "밤") && hh < 12) hh += 12;
-    if (m[1] === "오전" && hh === 12) hh = 0;
+    const pre = m[1] || (ap ? null : carry);
+    if (m[1]) carry = m[1]; else if (ap) carry = null;
+    if (ap === "PM" && hh < 12) hh += 12;
+    if (ap === "AM" && hh === 12) hh = 0;
+    if ((pre === "오후" || pre === "저녁" || pre === "밤") && hh < 12) hh += 12;
+    if (pre === "오전" && hh === 12) hh = 0;
     out.push(`${pad(hh)}:${pad(mm)}`);
   }
   return out;
+}
+
+// ---------- 시간 미정 재확인 (NOL·티켓링크·멜론 공용) ----------
+// 이 예매처에 링크된 공연 중 date_only 회차가 미래에 있고 24시간 안에 다시 본 적 없는 것 최대 limit개(shows.time_checked_at, 17차 SQL).
+// fetchRec(show, link) → 그 예매처의 rec(buildRecords 결과) 또는 null(원문 없음). 시각을 찾으면 회차를 채우고(time_source=vendor) 그 회차의 취소 마감을 다시 계산.
+// locked 회차, admin이 고친 일정(locked 또는 source가 collected/computed가 아님)은 건드리지 않는다. 결과와 무관하게 time_checked_at을 지금으로.
+async function recheckTimeless(d, { vendor, limit = 10, fetchRec, log = console.error }) {
+  const today = kstDate(new Date()), since = new Date(Date.now() - 24 * 3600e3).toISOString();
+  let targets;
+  try {
+    targets = await d.select("shows", `select=id,title,time_checked_at,show_links!inner(vendor_id,product_url,vendor_product_id),show_dates!inner(id,starts_at,date_only,locked)&show_links.vendor_id=eq.${vendor}&show_dates.date_only=eq.true&show_dates.starts_at=gte.${encodeURIComponent(today + "T00:00:00+09:00")}&merged_into_id=is.null&hidden=eq.false&or=(time_checked_at.is.null,time_checked_at.lt.${encodeURIComponent(since)})&order=time_checked_at.asc.nullsfirst&limit=${limit}`);
+  } catch (e) { log(`시간 미정 재확인 생략(17차 SQL shows.time_checked_at 필요?): ${String(e.message).slice(0, 140)}`); return; }
+  log(`시간 미정 재확인 대상 ${targets.length}건`);
+  for (const show of targets) {
+    const link = show.show_links.find((l) => l.vendor_id === vendor);
+    let filled = 0, added = 0, cancels = 0, note = "";
+    try {
+      const rec = await fetchRec(show, link);
+      if (!rec) note = "원문 없음";
+      else {
+        const timed = rec.show_dates.filter((x) => !x.date_only);
+        const byDay = new Map();
+        for (const x of timed) { const k = kstDate(x.starts_at); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(x); }
+        const dateIds = new Map(); // 채워진 회차: starts_at epoch → show_dates.id (취소 마감 연결)
+        for (const row of show.show_dates.filter((r) => r.date_only && !r.locked)) {
+          const xs = byDay.get(kstDate(row.starts_at)); if (!xs?.length) continue;
+          const [first, ...rest] = xs;
+          await d.update("show_dates", `id=eq.${row.id}`, { starts_at: first.starts_at, date_only: false, time_source: vendor }); filled++;
+          dateIds.set(new Date(first.starts_at).getTime(), row.id);
+          for (const x of rest) { const [r] = await d.upsert("show_dates", [{ show_id: show.id, starts_at: x.starts_at, date_only: false, time_source: vendor }], "show_id,starts_at"); added++; dateIds.set(new Date(x.starts_at).getTime(), r.id); }
+        }
+        if (dateIds.size) {
+          const existing = await d.select("schedules", `select=id,show_date_id,locked,source&show_id=eq.${show.id}&vendor_id=eq.${vendor}&kind=eq.cancel_deadline`);
+          for (const s of rec.schedules.filter((s) => s.kind === "cancel_deadline" && s.for_show_date)) {
+            const sdId = dateIds.get(new Date(s.for_show_date).getTime()); if (!sdId) continue;
+            const ex = existing.find((e) => e.show_date_id === sdId);
+            if (ex) { if (ex.locked || !["collected", "computed"].includes(ex.source)) continue; await d.update("schedules", `id=eq.${ex.id}`, { starts_at: s.starts_at, label: s.label }); }
+            else await d.insert("schedules", { show_id: show.id, vendor_id: vendor, kind: "cancel_deadline", starts_at: s.starts_at, label: s.label ?? null, source: s.source || "computed", rule_key: s.rule_key ?? null, show_date_id: sdId });
+            cancels++;
+          }
+        }
+        if (!filled) note = timed.length ? "원문 시각의 날짜가 회차와 안 맞음" : "원문에도 시각 없음";
+      }
+    } catch (e) { note = `실패: ${String(e.message).slice(0, 120)}`; }
+    await d.update("shows", `id=eq.${show.id}`, { time_checked_at: new Date().toISOString() });
+    log(`재확인 [${vendor}] ${String(show.title).slice(0, 30)} → 채움 ${filled}, 추가 ${added}, 취소 마감 ${cancels}${note ? " · " + note : ""}`);
+  }
 }
 
 // "토 17시 / 일 15시", "금 20시 / 토,일 18시", "평일 19시 30분 / 주말 15시, 19시", "오후 7시" → {byWeekday: {wd:[times]}, all:[times]}
@@ -440,6 +492,15 @@ async function main() {
       results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, timeMatch: match.timeMatch, titleSim: match.sim } });
     }
     if (DRY) console.log(JSON.stringify(results.map(({ notice, warnings, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
+    // 5) 시간 미정 재확인: 이미 읽은 공지 목록에서 그 상품의 공지를 다시 파싱(추가 요청 없음). 목록에서 내려간 공지는 원문 없음으로 남는다
+    if (!DRY) {
+      const byProduct = new Map(all.filter((n) => n.productId).map((n) => [String(n.productId), n]));
+      await recheckTimeless(d, { vendor: VENDOR, limit: 10, log, fetchRec: async (show, link) => {
+        const pid = link.vendor_product_id || (link.product_url.match(/\/product\/(\d+)/) || [])[1];
+        const item = byProduct.get(String(pid)); if (!item) return null;
+        return buildRecords(item, await cancelRuleFor(d, show.id));
+      } });
+    }
     if (!DRY) await d.update("collect_runs", `id=eq.${runId}`, { finished_at: new Date().toISOString(), status: "ok", new_notices: results.length });
     log(`완료: 신규 ${results.length}건, needs_review ${results.filter((r) => r.notice.parse_status !== "ok").length}건, 합치기 ${results.filter((r) => r.match.verdict === "merge").length}건, 후보 ${results.filter((r) => r.match.verdict === "candidate").length}건`);
   } catch (e) {
@@ -449,4 +510,4 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
-export { fetchListPage, buildRecords, matchShow, loadExistingShows, loadDecisions, writeRecords, cancelRuleFor, db, PRODUCT_URL, CONCERT_SUB_CATEGORY, VENDOR as TL_VENDOR, clean, cleanTitle, htmlToText, findDates, findTimes, parseTimeLine, kstDate, sleep, UA, DELAY_MS };
+export { fetchListPage, buildRecords, matchShow, loadExistingShows, loadDecisions, writeRecords, cancelRuleFor, recheckTimeless, db, PRODUCT_URL, CONCERT_SUB_CATEGORY, VENDOR as TL_VENDOR, clean, cleanTitle, htmlToText, findDates, findTimes, parseTimeLine, kstDate, sleep, UA, DELAY_MS };
