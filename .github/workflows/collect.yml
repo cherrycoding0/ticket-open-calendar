@@ -2,8 +2,9 @@ name: collect
 
 on:
   schedule:
-    # UTC 00:00 / 12:00 = KST 09:00 / 21:00 (GitHub 스케줄은 수 분~수십 분 늦을 수 있음)
-    - cron: "0 0,12 * * *"
+    # 하루 4번, 정각을 피한 분(정각 예약은 GitHub 부하로 밀리거나 빠짐). UTC 18:17/00:17/06:17/12:17 = KST 03:17/09:17/15:17/21:17
+    # 새 공지만 처리(vendor_notices에 있는 공지는 건너뜀)라 목록 조회만 늘고 상품 페이지 요청은 거의 늘지 않는다
+    - cron: "17 0,6,12,18 * * *"
   workflow_dispatch:
     inputs:
       ticketlink_sample:

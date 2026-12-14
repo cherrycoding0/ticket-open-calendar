@@ -2,7 +2,7 @@
 
 ## 지금 구조 (2026-12-14 요약 — 새 세션은 이것부터)
 - 사이트 https://cherrycoding0.github.io/ticket-open-calendar/ (GitHub Pages, web/ 정적 파일, 해시 라우팅 #/show/<id>[?date=YYYY-MM-DD], #/admin). DB는 Supabase 기존 프로젝트 cherryplan-pixel-guestbook(서울) 공유 — 우리 테이블 외에는 손대지 않음. 프론트는 publishable 키만.
-- 수집: NOL·티켓링크·URL 요청은 GitHub Actions collect.yml(12시간마다, service 키는 secrets만). 멜론은 클라우드 IP가 423으로 막혀 개인 PC에서 `collector` `npm run collect:melon`(루트 .env, 6시간 가드, docs/melon-local.md·scripts/melon-collect.cmd).
+- 수집: NOL·티켓링크·URL 요청은 GitHub Actions collect.yml(하루 4번 KST 03:17·09:17·15:17·21:17, service 키는 secrets만). 멜론은 클라우드 IP가 423으로 막혀 개인 PC에서 `collector` `npm run collect:melon`(루트 .env, 6시간 가드, docs/melon-local.md·scripts/melon-collect.cmd).
 - 주요 기능: 월간 캘린더/날짜순 리스트/임박한 일정, 공연 상세(회차·예매처별 취소 마감·취소표 지점(관심 공연, refund_rules로 화면 계산, 수수료 괄호)·구글 캘린더 링크·.ics), 회차 딥링크·트윗용 복사, admin(Supabase Auth: 관심·숨기기·제목/일정 수정·URL 직접 추가·합치기 후보), 방문자 수, 찜·멜론 조회 1,000 이상 필터.
 - SQL은 supabase/migrations/ 순번대로(1~16차 모두 실행 완료). 새 테이블·컬럼은 RLS+GRANT 함께. js/css 바꾸면 index.html의 ?v= 올리기.
 - 규칙: 새 페이지 요청 최소화(표본 docs/samples 재사용, 2초 간격), 보고는 짧게, 단계는 사용자가 보낼 때까지 시작하지 않음.
@@ -40,8 +40,8 @@
 ## 스택 (승인)
 - 프론트: 정적 사이트(Vite + vanilla/경량 프레임워크), GitHub Pages 배포. 공개 저장소.
 - DB/인증: Supabase Free. Postgres 500MB, 프로젝트 2개, Auth 포함. RLS로 조회는 anon 허용, 쓰기는 admin 1계정만.
-  - 주의: 무료 플랜은 1주일간 DB 활동 없으면 일시정지. 하루 2회 수집이 DB에 쓰므로 활동 유지됨. 정지되면 대시보드에서 수동 복구.
-- 수집: GitHub Actions cron 하루 2회(KST 09:00, 21:00 ≈ UTC 00:00, 12:00). 공개 저장소는 표준 러너 분 무제한.
+  - 주의: 무료 플랜은 1주일간 DB 활동 없으면 일시정지. 하루 4회 수집이 DB에 쓰므로 활동 유지됨. 정지되면 대시보드에서 수동 복구.
+- 수집: GitHub Actions cron 하루 4회(KST 03:17·09:17·15:17·21:17 = UTC 18:17·00:17·06:17·12:17; 2026-12-14 변경 — 정각 예약은 하루 1번꼴로만, 몇 시간 늦게 돌아서 분을 17로 옮기고 횟수를 늘림). 공개 저장소는 표준 러너 분 무제한.
   - 주의: 공개 저장소에 60일간 커밋 등 활동 없으면 스케줄 워크플로 자동 비활성화. 워크플로가 수집 결과 로그를 커밋하는 식으로 활동 유지 가능(추후 결정).
 - 대안(필요 시 1개): Supabase 일시정지가 싫으면 Firebase Firestore(무료, 정지 없음) + Firebase Auth.
 
@@ -76,7 +76,7 @@
 - `--dry-run --limit N --cache DIR`로 DB 없이 확인. 표본 결과: docs/samples/nol-dry-run.json.
 
 ## GitHub Actions (.github/workflows/collect.yml)
-- cron `0 0,12 * * *` (UTC) = KST 09:00, 21:00. workflow_dispatch로 수동 실행 가능. 환경변수는 Secrets 2개만.
+- cron `17 0,6,12,18 * * *` (UTC) = KST 03:17·09:17·15:17·21:17. workflow_dispatch로 수동 실행 가능. 환경변수는 Secrets 2개만.
 - 60일 비활성 대응: 스케줄 실행마다 마지막 커밋이 50일 이상이면 빈 커밋을 push(permissions: contents: write, GITHUB_TOKEN 사용).
 - Secrets(저장소 Settings → Secrets and variables → Actions → New repository secret): `SUPABASE_URL`(프로젝트 URL), `SUPABASE_SERVICE_KEY`(service_role 키). 프론트에는 anon 키만 쓴다.
 
