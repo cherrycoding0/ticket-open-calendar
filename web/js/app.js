@@ -6,7 +6,7 @@
   const state = {
     year: +todayKey.slice(0, 4), month: +todayKey.slice(5, 7),
     view: window.innerWidth < 768 ? "list" : "calendar",
-    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: true, favOnly: true, showHidden: false, // 기본: 찜 PINNED_MIN명 이상만
+    q: "", kinds: new Set(Data.KIND_ORDER), vendor: "", pinnedOnly: false, favOnly: false, showHidden: false, // 2026-12-14: 두 필터 모두 기본 꺼짐(저장값 없음 — 상태는 메모리뿐)
     data: null, selectedDay: todayKey, // 모바일 점 캘린더에서 고른 날짜(기본 오늘)
   };
   const compact = () => window.matchMedia("(max-width: 767px)").matches;
@@ -29,7 +29,7 @@
       return b;
     }));
     const sel = $("#vendor-filter");
-    for (const v of state.data.vendors) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.name; sel.appendChild(o); }
+    for (const v of state.data.vendors) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.active ? v.name : `${v.name.replace(/ 티켓$/, "")} (준비 중)`; o.disabled = !v.active; sel.appendChild(o); } // 비활성 예매처(YES24)는 회색·선택 불가
     sel.onchange = () => { state.vendor = sel.value; render(); };
     const pin = $("#pinned-filter");
     pin.textContent = `찜·조회 ${PINNED_MIN.toLocaleString()} 이상`;
@@ -37,7 +37,7 @@
     pin.classList.toggle("on", state.pinnedOnly);
     pin.onclick = () => { state.pinnedOnly = !state.pinnedOnly; pin.classList.toggle("on", state.pinnedOnly); render(); };
     const fav = $("#fav-filter");
-    fav.classList.toggle("on", state.favOnly); // 기본: 관심 공연만 켜짐
+    fav.classList.toggle("on", state.favOnly);
     fav.onclick = () => { state.favOnly = !state.favOnly; fav.classList.toggle("on", state.favOnly); render(); };
     const hid = $("#hidden-filter"); // admin만 보임: 숨긴 공연을 "(숨김)" 표시로 포함
     hid.onclick = () => { state.showHidden = !state.showHidden; hid.classList.toggle("on", state.showHidden); state.data = Data.rebuild(state.data, { showHidden: state.showHidden }); render(); };
@@ -123,6 +123,8 @@
     $("#admin").classList.toggle("hidden", view !== "admin");
     document.querySelector(".upcoming").classList.toggle("hidden", view === "detail" || view === "admin");
     document.querySelector(".filters").classList.toggle("hidden", view === "detail" || view === "admin");
+    $("#vendor-note").classList.toggle("hidden", view === "detail" || view === "admin");
+    document.body.classList.toggle("view-detail", view === "detail"); // 상세는 카드·하단을 같은 폭(760px)으로 가운데 정렬
     document.querySelector(".month-nav").classList.toggle("hidden", view !== "calendar");
     $("#day-list").classList.toggle("hidden", view !== "calendar" || !compact());
     if (view === "calendar") Calendar.render($("#grid"), { year: state.year, month: state.month, items, todayKey, onOpenShow: openShow, compact: compact(), selectedDay: state.selectedDay, onSelectDay: (k) => { state.selectedDay = k; render(); }, dayListRoot: $("#day-list"), isPast });
