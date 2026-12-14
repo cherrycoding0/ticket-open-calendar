@@ -250,3 +250,8 @@
 ## 호스팅 이전: Cloudflare Pages (2026-12-14)
 - 새 주소 https://ticket-please.pages.dev/ (루트 경로). web/의 경로는 전부 상대 경로(style.css, js/…)라 /ticket-open-calendar/ → / 변경에 영향 없음. 해시 라우팅·딥링크(detail.js siteBase = config.js SITE_URL)·.ics "사이트 상세" 링크·메일 링크 redirectTo(auth.js emailRedirectTo = SITE_URL) 모두 SITE_URL을 따르므로 config.js 한 곳만 바꿈. Supabase Redirect URLs에 새 주소 추가됨(사용자), Site URL은 그대로.
 - 옛 GitHub Pages: pages.yml이 redirect/(index.html·404.html, canonical 새 주소, location.replace(new + search + hash), noscript meta refresh)만 배포. 트리거 paths는 redirect/**·pages.yml. collect.yml 변경 없음. 버전 20261214d.
+
+## 임박한 일정 접기 · 일반 단어 제목 (2026-12-14)
+- 임박한 일정: 처음 3개(UPCOMING_FOLD) + "#upcoming-more" 버튼 "더보기 (N개)" → 전부 펼침/"접기". PC·모바일 같음, 상태는 메모리뿐(새로 열면 3개). 기존 7개 상한 삭제. 버전 20261214e.
+- 일반 단어 제목(공연정보/단독판매/티켓오픈(안내)/안내/공지/티켓/공연/콘서트/팬미팅/빈 값 등): ticketlink.isGenericTitle(GENERIC_TITLE)을 NOL·티켓링크·멜론이 공유. 공연명이 이거면 공연을 만들지 않고 vendor_notices만 needs_review("제목이 일반 단어 → 공연 저장 안 함", 티켓링크·멜론 match verdict "held").
+- 21차 SQL supabase/migrations/20261214000004_generic_titles.sql(사용자 실행): 1) 일반 단어 제목 공연 목록(숨김·합침 표시) 2) 미리보기(vendor_notices.raw body_text/body/notice.title에서 수집기 규칙으로 다시 뽑은 제목, pg_temp 함수) 3) 적용(새 제목이 있고 일반 단어가 아닐 때만; admin 제목은 일반 단어가 아니라 대상 아님). 현재 해당 공연은 슈피겐홀 "공연정보"(숨김, 티켓링크) 1건.

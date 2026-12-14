@@ -87,7 +87,10 @@
   // 지난 일정 판정: 시각이 지났으면 과거. 시간 미정(날짜만)은 그 날이 지나야 과거
   const isPast = (it) => it.dateOnly ? it.dateKey < todayKey : it.at < now;
 
-  // ---- 임박한 일정: 공연 단위로 묶어 가장 가까운 일정 1개 + "외 N건" (D-day순 7개, 지난 일정 제외) ----
+  // ---- 임박한 일정: 공연 단위로 묶어 가장 가까운 일정 1개 + "외 N건" (D-day순, 지난 일정 제외) ----
+  // 처음 3개만, "더보기 (N개)"로 전부 펼치고 "접기"로 되돌림. PC·모바일 같음. 펼친 상태는 저장하지 않는다(새로 열면 3개)
+  const UPCOMING_FOLD = 3;
+  let upcomingOpen = false;
   function renderUpcoming(items) {
     const byShow = new Map();
     for (const it of items) {
@@ -95,7 +98,8 @@
       if (!byShow.has(it.showId)) byShow.set(it.showId, { first: it, rest: 0 });
       else byShow.get(it.showId).rest++; // items는 시각순이므로 첫 항목이 가장 가깝다
     }
-    const list = [...byShow.values()].sort((a, b) => a.first.at - b.first.at).slice(0, 7);
+    const all = [...byShow.values()].sort((a, b) => a.first.at - b.first.at);
+    const list = upcomingOpen ? all : all.slice(0, UPCOMING_FOLD);
     const ol = $("#upcoming-list");
     ol.replaceChildren(...list.map(({ first: it, rest }) => {
       const li = document.createElement("li");
@@ -110,6 +114,10 @@
       return li;
     }));
     if (!list.length) ol.innerHTML = `<li class="muted">예정된 일정이 없습니다.</li>`;
+    const more = $("#upcoming-more");
+    more.classList.toggle("hidden", all.length <= UPCOMING_FOLD);
+    more.textContent = upcomingOpen ? "접기" : `더보기 (${all.length - UPCOMING_FOLD}개)`;
+    more.onclick = () => { upcomingOpen = !upcomingOpen; renderUpcoming(items); };
   }
 
   // 상세는 해시 라우팅(#/show/{id})이라 브라우저 뒤로 가기가 동작한다. #/admin은 관리 화면

@@ -232,6 +232,9 @@ function cancelDeadline(date, rule) {
 
 // ---------- 공지 1건 → 레코드 ----------
 const clean = (s) => (s || "").replace(/<[^>]+>/g, "").replace(/​/g, "").replace(/\s+/g, " ").trim();
+// 공연명이 아닌 일반 단어 제목("공연정보", "단독판매", "티켓오픈 안내", "안내", 빈 값 등). 이런 제목이면 공연을 만들지 않고 공지만 needs_review로 남긴다(2026-12-14)
+const GENERIC_TITLE = /^\s*[\[(<〈【]?\s*(공연\s*정보|단독\s*판매|티켓\s*오픈(\s*안내)?|오픈\s*안내|예매\s*안내|안내|공지(\s*사항)?|티켓|공연|콘서트|팬미팅|선예매|일반\s*예매|티켓팅|티켓\s*판매)?\s*[\])>〉】]?\s*$/i;
+const isGenericTitle = (t) => GENERIC_TITLE.test(t || "");
 function cleanTitle(raw) {
   let t = clean(raw);
   const badge = (t.match(/^\[([^\]]+)\]/) || [])[1] || null;
@@ -253,6 +256,7 @@ function buildRecords(n, cancelRule) {
     title = (picked || "").replace(/[\u200b\s]+/g, " ").trim() || badge || clean(n.title); // 본문 공연명은 태그 제거(clean) 없이 — "<Wish>" 같은 꺾쇠 부제 보존
     if (!picked) warnings.push("공연명을 제목·본문에서 못 찾음"); else if (!fromBody) warnings.push(`공연명을 본문 첫 줄로 추정: ${title}`);
   }
+  if (isGenericTitle(title)) warnings.push(`제목이 일반 단어("${title}") → 공연 저장 안 함`);
   const genre = /팬미팅|팬 미팅|FANMEETING|FAN MEETING|FAN PARTY|팬파티|팬 파티|팬콘|FANCON/i.test(title + " " + text.slice(0, 200)) ? "fanmeeting" : "concert";
   const venue = clean(n.placeName) || (text.match(/공연\s*장소\s*[:：]\s*(.+)/) || [])[1]?.trim() || null;
   if (!venue) warnings.push("공연장 없음");
@@ -488,6 +492,11 @@ async function main() {
       let match = matchShow(rec, existing);
       if (match.verdict === "candidate" && knownShowId && decided.has(`${knownShowId}|${match.show.id}`)) match = { verdict: "new" }; // admin이 "다른 공연"으로 답한 쌍
       if (match.verdict === "candidate") { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, `합치기 후보: ${match.show.title} (${match.show.id})`].filter(Boolean).join("; "); }
+      if (isGenericTitle(rec.show.title)) { // 공연명을 못 얻음: 공연 없이 공지만 needs_review(admin이 제목을 보고 URL 직접 추가로 처리)
+        log(`보류 [${n.noticeId}] 제목 일반 단어 "${rec.show.title}" → 공지만 needs_review`);
+        if (!DRY) await d.upsert("vendor_notices", { ...rec.notice, parse_status: "needs_review", detail_fetched_at: new Date().toISOString() }, "vendor_id,vendor_notice_id");
+        results.push({ ...rec, match: { verdict: "held" } }); continue;
+      }
       if (!DRY) { const w = await writeRecords(d, rec, match); log(`저장 [${n.noticeId}] ${rec.show.title} → ${w}`); }
       results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, timeMatch: match.timeMatch, titleSim: match.sim } });
     }
@@ -510,4 +519,4 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
-export { fetchListPage, buildRecords, matchShow, loadExistingShows, loadDecisions, writeRecords, cancelRuleFor, recheckTimeless, db, PRODUCT_URL, CONCERT_SUB_CATEGORY, VENDOR as TL_VENDOR, clean, cleanTitle, htmlToText, findDates, findTimes, parseTimeLine, kstDate, sleep, UA, DELAY_MS };
+export { fetchListPage, buildRecords, matchShow, loadExistingShows, loadDecisions, writeRecords, cancelRuleFor, recheckTimeless, isGenericTitle, db, PRODUCT_URL, CONCERT_SUB_CATEGORY, VENDOR as TL_VENDOR, clean, cleanTitle, htmlToText, findDates, findTimes, parseTimeLine, kstDate, sleep, UA, DELAY_MS };

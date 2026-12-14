@@ -125,6 +125,7 @@ function buildRecords(n, det) {
   const genre = n.genre === "GENRE_FAN_ALL" || /팬미팅|팬 미팅|FANMEETING|FAN MEETING|FANCON|팬콘|FAN PARTY/i.test(title) ? "fanmeeting" : "concert";
   const venue = det?.venue ? det.venue.replace(/\s*\(.*$/, "").trim() : null;
   if (!venue) warnings.push("공연장 없음");
+  if (tl.isGenericTitle(title)) warnings.push(`제목이 일반 단어("${title}") → 공연 저장 안 함`);
   const show = { title, venue, genre };
   if (!det?.prodId) warnings.push("상품 id 없음 → 상품 URL 대신 공지 URL");
   const noticeUrl = n.notice_url || NOTICE_URL(n.csoonId);
@@ -242,6 +243,11 @@ async function main() {
         if (known2[0] && decided.has(`${known2[0].show_id}|${match.show.id}`)) match = { verdict: "new" };
       }
       if (match.verdict === "candidate") { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, `합치기 후보: ${match.show.title} (${match.show.id})`].filter(Boolean).join("; "); }
+      if (tl.isGenericTitle(rec.show.title)) { // 공연명을 못 얻음: 공연 없이 공지만 needs_review
+        log(`보류 [${n.csoonId}] 제목 일반 단어 "${rec.show.title}" → 공지만 needs_review`);
+        if (!DRY) await d.upsert("vendor_notices", { ...rec.notice, parse_status: "needs_review", detail_fetched_at: new Date().toISOString() }, "vendor_id,vendor_notice_id");
+        results.push({ ...rec, match: { verdict: "held" } }); continue;
+      }
       if (!DRY) { const w = await tl.writeRecords(d, rec, match, VENDOR); log(`저장 [${n.csoonId}] ${rec.show.title} → ${w}`); }
       results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, timeMatch: match.timeMatch, titleSim: match.sim } });
     }

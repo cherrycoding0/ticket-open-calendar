@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findTimes, recheckTimeless } from "./ticketlink.js"; // 시각 문구 파서·시간 미정 재확인 공용
+import { findTimes, recheckTimeless, isGenericTitle } from "./ticketlink.js"; // 시각 문구 파서·시간 미정 재확인 공용
 
 const LIST_URL = "https://nol.yanolja.com/ticket/display/upcoming";
 const LIST_FETCH_URL = LIST_URL + "?genre=concert"; // 서버가 장르 필터를 지원함 (콘서트+팬미팅)
@@ -350,6 +350,12 @@ async function main() {
       catch (e) { err = e.message; }
       const rec = buildRecords(n, product, cancelRules);
       if (err) { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, err].filter(Boolean).join("; "); }
+      if (isGenericTitle(rec.show.title)) { // 공연명이 일반 단어: 공연 없이 공지만 needs_review
+        rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, `제목이 일반 단어("${rec.show.title}") → 공연 저장 안 함`].filter(Boolean).join("; ");
+        log(`보류 [${n.id}] 제목 일반 단어 "${rec.show.title}"`);
+        if (d) await d.upsert("vendor_notices", { ...rec.notice, detail_fetched_at: new Date().toISOString() }, "vendor_id,vendor_notice_id");
+        results.push(rec); continue;
+      }
       if (d) { const w = await writeRecords(d, rec); log(`저장 [${n.id}] ${n.title} → show ${w.showId} (+${w.inserted} ~${w.updated} skip ${w.skipped}) ${rec.notice.parse_status}`); }
       if (DRY) { try { rec.pinned_count = await fetchPinnedCount(n.goods_code); } catch (e) { rec.pinned_count_error = e.message; } }
       results.push(rec);

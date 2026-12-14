@@ -269,6 +269,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 /* 2단(넓은 화면)에서만 옆 칸 고정. 1단·모바일에서는 일반 흐름(헤더 밑으로 붙어 리스트를 가리던 원인) */
 @media (min-width: 1001px) { .upcoming { position: sticky; top: calc(var(--topbar-h) + 16px); } }
 .upcoming h2 { font-size: 14px; margin: 0 0 8px; }
+.upcoming-more { display: block; width: 100%; margin-top: 8px; color: var(--muted); }
 .upcoming-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .upcoming-list li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: start; cursor: pointer; }
 .upcoming-list li > div { min-width: 0; }
