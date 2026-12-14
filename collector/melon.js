@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as tl from "./ticketlink.js";
+import { HOLIDAYS } from "./holidays.js";
 
 // 프로젝트 루트 .env → 이미 있는 환경변수는 덮어쓰지 않는다
 for (const envPath of [path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".env"), path.resolve(".env")]) {
@@ -42,6 +43,22 @@ const FORCE = flag("--force");
 const PRODUCT_RE = /^https?:\/\/ticket\.melon\.com\/performance\/index\.htm\?(?:.*&)?prodId=(\d+)/i;
 // 방청 신청 공지 거르기(2026-12-14): 제목 "스페이스 공감"/"방청", 본문 "방청 신청/모집/추첨"(티켓 가격 줄이 없을 때)
 const AUDIENCE_TITLE = /스페이스\s*공감|방청/;
+// 멜론 취소 마감(멜론티켓 공식 안내, 2026-12-14 사용자 확인): 화~토 공연 전일 17:00, 일 공연 전일(토) 11:00, 월 공연 직전 토요일 11:00.
+// 공휴일 안내는 없음 → 관람일 또는 마감일이 공휴일이면 비우고 needs_review. DB refund_rules(melon, cancel_deadline, show_weekday)와 같다(22차 SQL)
+const DEFAULT_CANCEL_RULES = [0, 1, 2, 3, 4, 5, 6].map((w) => ({ show_weekday: w, enabled: true, offset_days: w === 1 ? -2 : -1, time_of_day: w === 0 || w === 1 ? "11:00" : "17:00" }));
+const CANCEL_RULES_QUERY = `select=show_weekday,enabled,offset_days,time_of_day&vendor_id=eq.melon&show_id=is.null&rule_key=eq.cancel_deadline`;
+const WD = ["일", "월", "화", "수", "목", "금", "토"];
+const addDays = (date, n) => { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const weekdayOf = (date) => new Date(date + "T00:00:00Z").getUTCDay();
+function cancelDeadline(date, rules) {
+  const wd = weekdayOf(date);
+  const rule = rules.find((r) => r.show_weekday === wd) || rules.find((r) => r.show_weekday == null);
+  if (!rule || !rule.enabled || !rule.time_of_day) return { at: null, why: `${WD[wd]}요일 공연 취소 마감 규칙 없음` };
+  const dl = addDays(date, rule.offset_days);
+  if (HOLIDAYS.has(date) || HOLIDAYS.has(dl)) return { at: null, why: `공휴일 걸림 (공연 ${date}, 마감 ${dl}) → 취소 마감 미정` };
+  const t = rule.time_of_day.slice(0, 5);
+  return { at: `${dl}T${t}:00${KST}`, label: `취소 마감 (${WD[weekdayOf(dl)]} ${t})` };
+}
 const AUDIENCE_BODY = /방청\s*(신청|모집|권|객)|추첨\s*(신청|을\s*통해|으로)/;
 const log = (...a) => console.error("[melon]", ...a);
 const H = { "user-agent": tl.UA, "accept-language": "ko-KR,ko;q=0.9", referer: LIST_URL };
@@ -118,7 +135,7 @@ function parseNotice(html) {
 }
 
 // 공지 1건 → 우리 스키마 레코드 (ticketlink.buildRecords와 같은 모양: show, link, show_dates, schedules, notice, first_date/first_at)
-function buildRecords(n, det) {
+function buildRecords(n, det, cancelRules = DEFAULT_CANCEL_RULES) {
   const warnings = [];
   const { title: cleaned, badge } = tl.cleanTitle(n.title);
   const title = cleaned || tl.clean(n.title);
@@ -176,12 +193,17 @@ function buildRecords(n, det) {
     if (segs.length && showDates.every((x) => x.date_only)) warnings.push("공연 시각 없음 → 시각 미정");
     if (shared && segs.length > 1) warnings.push("여러 날짜에 같은 시각 적용(메모)");
   } else warnings.push("공연일시 없음");
-  warnings.push("취소 마감 미확인(멜론 규정 없음)"); // 예매처별 취소 마감은 비운다
+  // 취소 마감: 회차마다 공연 요일 규칙(cancelDeadline). 공휴일에 걸리면 비우고 needs_review
+  for (const x of showDates) {
+    const c = cancelDeadline(x.date, cancelRules);
+    if (c.at) schedules.push({ kind: "cancel_deadline", starts_at: c.at, label: c.label, source: "computed", rule_key: "cancel_deadline", for_show_date: x.starts_at });
+    else warnings.push(`회차 ${x.date} 취소 마감 비움: ${c.why}`);
+  }
 
   const notice = {
     vendor_id: VENDOR, vendor_notice_id: String(n.csoonId), title: tl.clean(n.title), notice_url: noticeUrl,
     badge, posted_at: n.reg_date, open_at: general?.starts_at || null,
-    parse_status: warnings.some((x) => !/\(메모\)$|취소 마감 미확인/.test(x)) || !showDates.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null, // 메모·취소 마감 미확인만 있으면 ok
+    parse_status: warnings.some((x) => !/\(메모\)$/.test(x)) || !showDates.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null, // 메모만 있으면 ok
     raw: { list: n, prodId: det?.prodId || null, schedules: det?.schedules || [], when: det?.when || null, time: det?.time || null, venue: det?.venue || null, body: (det?.body || "").slice(0, 3000) || null }, // 본문 앞부분도 저장(needs_review 원인 확인용)
   };
   const first = showDates[0];
@@ -217,6 +239,9 @@ async function main() {
     log(`신규 ${fresh.length}건 (기존 ${known.size}건 제외)`);
     const existing = d ? await tl.loadExistingShows(d) : [];
     const decided = d && !DRY ? await tl.loadDecisions(d) : new Set();
+    let cancelRules = DEFAULT_CANCEL_RULES;
+    if (d) { try { const rows = await d.select("refund_rules", CANCEL_RULES_QUERY); if (rows.length) cancelRules = rows; } catch (e) { log("refund_rules 조회 실패(22차 SQL 전?) → 기본값:", e.message); } }
+    log(`취소 마감 규칙 ${cancelRules === DEFAULT_CANCEL_RULES ? "기본값" : "DB"} ${cancelRules.length}행`);
     const results = [];
     const skipNotice = async (n, rec, why) => { log(`제외 [${n.csoonId}] ${rec.show.title} — ${why}`); if (!DRY) await d.insert("vendor_notices", { ...rec.notice, parse_status: "ok", parse_error: `${why} → 저장 안 함` }).catch((e) => log("제외 기록 실패:", e.message)); };
     for (const n of fresh) {
@@ -224,7 +249,7 @@ async function main() {
       if (AUDIENCE_TITLE.test(n.title)) { await skipNotice(n, buildRecords(n, null), "방청 신청 공지(제목)"); continue; }
       const html = await fetchNotice(n.csoonId); // 공지 상세 1회
       const det = html ? parseNotice(html) : null;
-      const rec = buildRecords(n, det);
+      const rec = buildRecords(n, det, cancelRules);
       if (det && AUDIENCE_BODY.test(det.body) && !/티켓\s*가격|가격\s*[:：]/.test(det.body)) { await skipNotice(n, rec, "방청·추첨 신청 공지(본문)"); continue; }
       // 공연일을 못 읽었고 오픈 일시가 전부 30일 넘게 지났으면 지난 공연으로 본다(오래된 공지가 needs_review로 쌓이지 않게)
       const opens = rec.schedules.map((s) => s.starts_at.slice(0, 10));
@@ -252,12 +277,12 @@ async function main() {
       results.push({ ...rec, match: match.verdict === "new" ? { verdict: "new" } : { verdict: match.verdict, existing: { id: match.show.id, title: match.show.title, venue: match.show.venue, first_date: match.show.first_date }, venueMatch: match.venueMatch, dateMatch: match.dateMatch, timeMatch: match.timeMatch, titleSim: match.sim } });
     }
     if (DRY) console.log(JSON.stringify(results.map(({ notice, warnings, ...r }) => ({ notice: { ...notice, raw: undefined }, ...r })), null, 2));
-    if (!DRY) await processUrlRequests(d, existing);
+    if (!DRY) await processUrlRequests(d, existing, cancelRules);
     // 시간 미정 재확인: 상품 페이지(공연시간 문구)를 다시 읽는다. 최대 10개, 하루 1번, 2초 간격(fetchText)
     if (!DRY) await tl.recheckTimeless(d, { vendor: VENDOR, limit: 10, log, fetchRec: async (show, link) => {
       const pid = link.vendor_product_id || (link.product_url.match(/prodId=(\d+)/) || [])[1]; if (!pid) return null;
       const { n, det } = parseProduct(await fetchProduct(pid), pid);
-      return buildRecords(n, det);
+      return buildRecords(n, det, cancelRules);
     } });
     if (!DRY) await updateViews(d, all);
     if (!DRY) {
@@ -285,7 +310,7 @@ async function updateViews(d, all) {
 }
 
 // 대기 중인 멜론 URL 직접 추가 요청: 상품 페이지 1회 → 공연·회차(오픈 일정 없음) → 합치기 판정 → 저장
-async function processUrlRequests(d, existing) {
+async function processUrlRequests(d, existing, cancelRules = DEFAULT_CANCEL_RULES) {
   const pending = await d.select("url_requests", `select=id,url&status=eq.pending&vendor_id=eq.${VENDOR}&order=created_at.asc&limit=10`);
   if (!pending.length) return;
   log(`멜론 URL 요청 ${pending.length}건`);
@@ -299,7 +324,7 @@ async function processUrlRequests(d, existing) {
         if (known[0]) out = { status: "done", show_id: known[0].show_id, result: "이미 있는 공연(링크 있음)" };
         else {
           const { n, det } = parseProduct(await fetchProduct(prodId), prodId);
-          const rec = buildRecords(n, det);
+          const rec = buildRecords(n, det, cancelRules);
           if (!rec.show.title) throw new Error("상품 페이지에서 제목을 못 찾음");
           const match = tl.matchShow(rec, existing, VENDOR);
           if (match.verdict === "candidate") { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, `합치기 후보: ${match.show.title} (${match.show.id})`].filter(Boolean).join("; "); }
@@ -315,4 +340,4 @@ async function processUrlRequests(d, existing) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { log("실패:", e.message); process.exit(1); });
-export { parseList, parseNotice, parseProduct, buildRecords, PRODUCT_URL, NOTICE_URL, PRODUCT_RE, VENDOR as MELON_VENDOR };
+export { parseList, parseNotice, parseProduct, buildRecords, cancelDeadline, DEFAULT_CANCEL_RULES, PRODUCT_URL, NOTICE_URL, PRODUCT_RE, VENDOR as MELON_VENDOR };

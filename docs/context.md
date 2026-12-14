@@ -255,3 +255,9 @@
 - 임박한 일정: 처음 3개(UPCOMING_FOLD) + "#upcoming-more" 버튼 "더보기 (N개)" → 전부 펼침/"접기". PC·모바일 같음, 상태는 메모리뿐(새로 열면 3개). 기존 7개 상한 삭제. 버전 20261214e.
 - 일반 단어 제목(공연정보/단독판매/티켓오픈(안내)/안내/공지/티켓/공연/콘서트/팬미팅/빈 값 등): ticketlink.isGenericTitle(GENERIC_TITLE)을 NOL·티켓링크·멜론이 공유. 공연명이 이거면 공연을 만들지 않고 vendor_notices만 needs_review("제목이 일반 단어 → 공연 저장 안 함", 티켓링크·멜론 match verdict "held").
 - 21차 SQL supabase/migrations/20261214000004_generic_titles.sql(사용자 실행): 1) 일반 단어 제목 공연 목록(숨김·합침 표시) 2) 미리보기(vendor_notices.raw body_text/body/notice.title에서 수집기 규칙으로 다시 뽑은 제목, pg_temp 함수) 3) 적용(새 제목이 있고 일반 단어가 아닐 때만; admin 제목은 일반 단어가 아니라 대상 아님). 현재 해당 공연은 슈피겐홀 "공연정보"(숨김, 티켓링크) 1건.
+
+## 멜론 취소 마감 규칙 (2026-12-14, 출처: 멜론티켓 공식 안내 — 사용자 확인)
+- 화~토 공연: 관람일 전일 17:00 / 일 공연: 전일(토) 11:00 / 월 공연: 직전 토요일 11:00(offset -2). 공휴일 안내 없음 → 관람일 또는 마감일이 공휴일(collector/holidays.js)이면 비우고 needs_review("회차 … 취소 마감 비움: 공휴일 걸림"). 수수료 값은 안내에 없어 refund_rules에 안 넣음(화면 괄호 없음).
+- refund_rules melon cancel_deadline show_weekday 0~6(22차 SQL supabase/migrations/20261214000005_melon_cancel.sql, 사용자 실행: 규칙 + 오늘 이후 멜론 회차 중 멜론 취소 마감 없는 것 채움, 공휴일 걸린 회차 제외, 기존 행·admin 수정 그대로).
+- melon.js: cancelDeadline(date, rules)·DEFAULT_CANCEL_RULES(SQL과 같음)·CANCEL_RULES_QUERY. main이 refund_rules를 읽어 buildRecords(n, det, cancelRules)에 넘기고(신규 공지·재확인·URL 요청 모두), 회차마다 cancel_deadline(source computed, for_show_date) 생성 → tl.writeRecords가 회차에 연결. "취소 마감 미확인(멜론 규정 없음)" 메모 삭제.
+- 계산 예시: 화 2027-02-02 → 2027-02-01(월) 17:00 / 일 2027-01-24 → 2027-01-23(토) 11:00 / 월 2027-02-15 → 2027-02-13(토) 11:00. 공휴일: 월 2027-03-01 공연·토 2026-12-26 공연(마감 12/25)은 비움.
