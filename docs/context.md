@@ -1,5 +1,12 @@
 # 티켓 일정 모아보기 — 작업 컨텍스트
 
+## 지금 구조 (2026-12-14 요약 — 새 세션은 이것부터)
+- 사이트 https://cherrycoding0.github.io/ticket-open-calendar/ (GitHub Pages, web/ 정적 파일, 해시 라우팅 #/show/<id>[?date=YYYY-MM-DD], #/admin). DB는 Supabase 기존 프로젝트 cherryplan-pixel-guestbook(서울) 공유 — 우리 테이블 외에는 손대지 않음. 프론트는 publishable 키만.
+- 수집: NOL·티켓링크·URL 요청은 GitHub Actions collect.yml(12시간마다, service 키는 secrets만). 멜론은 클라우드 IP가 423으로 막혀 개인 PC에서 `collector` `npm run collect:melon`(루트 .env, 6시간 가드, docs/melon-local.md·scripts/melon-collect.cmd).
+- 주요 기능: 월간 캘린더/날짜순 리스트/임박한 일정, 공연 상세(회차·예매처별 취소 마감·취소표 지점(관심 공연, refund_rules로 화면 계산, 수수료 괄호)·구글 캘린더 링크·.ics), 회차 딥링크·트윗용 복사, admin(Supabase Auth: 관심·숨기기·제목/일정 수정·URL 직접 추가·합치기 후보), 방문자 수, 찜·멜론 조회 1,000 이상 필터.
+- SQL은 supabase/migrations/ 순번대로(1~16차 모두 실행 완료). 새 테이블·컬럼은 RLS+GRANT 함께. js/css 바꾸면 index.html의 ?v= 올리기.
+- 규칙: 새 페이지 요청 최소화(표본 docs/samples 재사용, 2초 간격), 보고는 짧게, 단계는 사용자가 보낼 때까지 시작하지 않음.
+
 다음 세션은 이 파일만 읽고 이어간다. 결정 사항과 페이지 구조 메모를 여기에 누적한다.
 
 ## 상태 (2026-12-08)
@@ -173,11 +180,11 @@
 - 참고: js/css를 바꾸면 index.html의 ?v= 값을 올린다(현재 20261211i). 모바일 상세는 .d-long/.d-short로 날짜를 짧게, 링크 문구 "구글 캘린더".
 
 ## 공연 숨기기·모바일 겹침·멜론 수집기 (2026-12-11)
-- 11차 SQL supabase/migrations/20261211000006_hidden.sql(사용자 실행 필요): shows.hidden. Data.load()가 hidden=true id를 따로 조회(컬럼 없으면 숨김 없음으로 동작)해 build에서 제외. admin 상세 "숨기기/다시 보이기"(AdminUI.hideToggle), 필터줄 "숨긴 공연 보기"(#hidden-filter, admin만, "(숨김)" 접두). 수집기는 기존 공연의 hidden을 안 건드림(shows update 안 함).
+- 11차 SQL supabase/migrations/20261211000006_hidden.sql(실행 완료): shows.hidden. Data.load()가 hidden=true id를 따로 조회(컬럼 없으면 숨김 없음으로 동작)해 build에서 제외. admin 상세 "숨기기/다시 보이기"(AdminUI.hideToggle), 필터줄 "숨긴 공연 보기"(#hidden-filter, admin만, "(숨김)" 접두). 수집기는 기존 공연의 hidden을 안 건드림(shows update 안 함).
 - 모바일 리스트 겹침: .topbar z-index 30 > .day-head z-index 10(top: var(--topbar-h), 불투명) > .cards/.card z-index 0. 버전 쿼리 20261211j.
 - 멜론 수집기 collector/melon.js (ticketlink.js 구조, 아직 DB 쓰기 전·collect.yml 미등록): 목록 POST /csoon/ajax/listTicketOpen.htm GENRE_CON_ALL·GENRE_FAN_ALL 각 1페이지(10건씩), 목록 티켓오픈일이 오늘(KST) 이전이면 상세 안 열고 제외(미표기면 상세 열어 오픈·공연일 중 하나라도 오늘 이후일 때만 저장, 전부 지났으면 vendor_notices에 ok+"지남 → 저장 안 함" 메모만), 한 실행 최대 25건(--limit), 새 공지마다 상세 1회(상품 페이지 안 엶), 2초 간격, --cache DIR로 docs/samples/melon-*.html 재사용. 상세: ul.list_schedule > dl.schedule_info(dt 종류, dd 일시) → 티켓오픈/일반=general, 그 외=presale(label=종류); 본문 "- 공연일시 : …", "- 공연장소 : …" 문장 → 회차/공연장(시각 없으면 date_only+needs_review); 상품 URL bannerLanding('TD','prodId') → /performance/index.htm?prodId=. 취소 마감은 비움. ticketlink.writeRecords(d, rec, match, vendor)로 저장, matchShow·merge_decisions 그대로.
 - 표본(2026-12-11 새 요청 3회: 목록 2 + 공지 13476 1): docs/samples/melon-list-*.html, melon-notice-13476.html, melon-dry-run.json. 지난 조사 때 저장한 멜론 표본은 없었다.
-- 12차 SQL supabase/migrations/20261211000007_melon_active.sql(실행됨): vendors.melon active. collect.yml에 "Collect Melon" 단계(id melon, continue-on-error) 추가. 실행 후 확인 SQL supabase/check_vendors.sql.
+- 12차 SQL supabase/migrations/20261211000007_melon_active.sql(실행 완료): vendors.melon active. collect.yml에 "Collect Melon" 단계(id melon, continue-on-error) 추가. 실행 후 확인 SQL supabase/check_vendors.sql.
 
 ## 멜론 실행 위치 시험 (2026-12-11)
 - GitHub 러너(해외 IP)에서 멜론 목록 API가 HTTP 423 → collect.yml 멜론 단계 `if: false`로 꺼 둠(실패 보고 조건에서도 제외).
@@ -185,7 +192,7 @@
 
 ## 멜론 개인 PC 실행 (2026-12-11)
 - 멜론은 개인 PC(가정용 IP)에서만: collector `npm run collect:melon`(melon.js). 루트 .env(SUPABASE_URL, SUPABASE_SERVICE_KEY) 자동 로드, collect_runs 기록, 마지막 ok 실행 후 6시간 가드(--force 무시), 대기 중 멜론 url_requests를 상품 페이지 1회(parseProduct: og:title/.place/#periodInfo/.box_concert_time)로 처리(오픈 일정 없음 → needs_review). requests.js(Actions)는 vendor_id=neq.melon만. admin classify에 멜론 상품 URL(prodId) 추가.
-- 13차 SQL supabase/migrations/20261211000008_vendor_last_collected.sql(사용자 실행 필요): vendors.last_collected_at. melon.js가 실행 끝에 갱신, 사이트 상단 "멜론 수집 M/D HH:MM" / 3일 초과·없음이면 "멜론 수집 지연"(.melon-status.late). Data.load는 컬럼 없으면 vendors를 다시 조회(폴백). 버전 쿼리 20261211k.
+- 13차 SQL supabase/migrations/20261211000008_vendor_last_collected.sql(실행 완료): vendors.last_collected_at. melon.js가 실행 끝에 갱신, 사이트 상단 "멜론 수집 M/D HH:MM" / 3일 초과·없음이면 "멜론 수집 지연"(.melon-status.late). Data.load는 컬럼 없으면 vendors를 다시 조회(폴백). 버전 쿼리 20261211k.
 - 안내 문서 docs/melon-local.md, 스케줄러용 scripts/melon-collect.cmd(git pull 후 실행, 로그 %LOCALAPPDATA%\ticket-open-melon.log). 표본 docs/samples/melon-product-214508.html(새 요청 1회).
 - 2026-12-11 "불러오는 중…" 정지 수정: auth.js onAuthStateChange 콜백에서 checkAdmin(rpc)을 await하면 supabase-js auth 잠금과 맞물려(특히 로그인 상태에서 토큰 갱신 시) 이후 쿼리가 영원히 대기 → setTimeout(0)으로 콜백 밖에서 실행. 버전 쿼리 20261211l.
 
@@ -200,9 +207,9 @@
 - 2026-12-11 취소 마감 강조(데이터 그대로): 상세 제목·공연장 아래 #cancel-banner(지나지 않은 가장 가까운 취소 마감: 큰 D-day + 일시, 아래 "회차 공연 취소 마감 · 예매처"; 색 #FAEEDA/#EF9F27/#633806/#854F0B; 모두 지나면 .done 회색 "취소 마감 종료"; 회차 딥링크면 그 회차 마감만). 일정 묶음 순서 취소 마감 → 공연일 → 예매, 취소 마감은 li.cancel-card(주황 테두리, 알람 아이콘) 줄마다 .dd-badge(가장 가까운 것 .next #EF9F27, 나머지 #FAC775) + 일시 크게 + 회차 "… 공연" + 예매처(여러 곳일 때), 12시 전이면 .am-tag "오전 마감". 캘린더 칩 .chip.kind-cancel_deadline 2px 테두리, 리스트·임박 칩은 inset 1.5px. 버전 20261211s.
 - 2026-12-11 상세 정리: 다음 취소 마감 배너(#cancel-banner) 삭제. 일정 영역은 취소 마감 카드 → 예매 두 묶음(공연일 묶음 삭제, 체크/.ics 대상도 그 둘만; 회차 .ics(focus-ics)는 그대로 공연일 포함). 회차 줄 .date-row: [공연일] 검은 칩 + 일시, .date-line2(취소 마감 · 이 회차 링크 복사 · 작은 "캘린더" 구글 링크), 767px 이하면 둘째 줄. 지난 회차는 markPast(회색·종료·캘린더 비활성). 버전 20261211t.
 - 2026-12-11 상세 지난 일정 정리(렌더마다 isPast로 재계산, 새로고침 반영): 일부만 지난 묶음(회차 목록·취소 마감 카드·예매·취소표 회차 박스)은 pastLast로 지난 줄을 묶음 맨 아래. 모두 지난 묶음은 화면 맨 아래 section.past-box("지난 일정 · N건", 회색, 기본 접힘, 제목 눌러 펼침)로 옮김(예매는 li.past-group으로 소제목+줄 묶음). 기존 .refund-group.done 개별 접기는 이 상자로 대체. 지난 줄 체크박스 disabled라 "모두"·.ics 대상 아님. 남은 게 없으면 "남은 일정/지점 없음" 안내. 버전 20261211u.
-- 취소 수수료 괄호(2026-12-11): refund_rules에 fee_flat(장당 원)·fee_pct(%) 추가(14차 SQL 20261211000009_refund_fee.sql, NOL·티켓링크 기본값 10일 전 4,000원/7일 전 10%/3일 전 20%/취소 마감 30%). 공연별 덮어쓰기 값 우선, 값 없으면 괄호 없음(SQL 전에도 조회 폴백). 취소표 지점·취소 마감 줄·회차 줄 취소 마감 문구·구글 캘린더 제목에 "(수수료 …)", 예매처별로 다르면 "NOL 티켓 수수료 A · 티켓링크 수수료 B". 칩 옆에 두되 넘치면(detail.js fitFees) 날짜 아래 작은 줄로. 멜론 행은 값 안 넣음. 버전 20261211v.
+- 취소 수수료 괄호(2026-12-11): refund_rules에 fee_flat(장당 원)·fee_pct(%) 추가(14차 SQL 20261211000009_refund_fee.sql(실행 완료), NOL·티켓링크 기본값 10일 전 4,000원/7일 전 10%/3일 전 20%/취소 마감 30%). 공연별 덮어쓰기 값 우선, 값 없으면 괄호 없음(SQL 전에도 조회 폴백). 취소표 지점·취소 마감 줄·회차 줄 취소 마감 문구·구글 캘린더 제목에 "(수수료 …)", 예매처별로 다르면 "NOL 티켓 수수료 A · 티켓링크 수수료 B". 칩 옆에 두되 넘치면(detail.js fitFees) 날짜 아래 작은 줄로. 멜론 행은 값 안 넣음. 버전 20261211v.
 
 ## 방문자 수 (2026-12-12)
-- 15차 SQL supabase/migrations/20261212000000_visit_counts.sql(사용자 실행 필요): 테이블 tk_visit_daily(day KST, count), 개인정보 없음. RLS 켜고 정책 없음 + anon/authenticated 권한 revoke(직접 읽기·쓰기 불가), service_role만 GRANT. 함수 tk_visit_hit()(security definer, 오늘 +1 후 오늘·전체 반환)·tk_visit_stats()(조회만), execute는 anon·authenticated·service_role.
+- 15차 SQL supabase/migrations/20261212000000_visit_counts.sql(실행 완료): 테이블 tk_visit_daily(day KST, count), 개인정보 없음. RLS 켜고 정책 없음 + anon/authenticated 권한 revoke(직접 읽기·쓰기 불가), service_role만 GRANT. 함수 tk_visit_hit()(security definer, 오늘 +1 후 오늘·전체 반환)·tk_visit_stats()(조회만), execute는 anon·authenticated·service_role.
 - 화면 web/js/visits.js: Auth.init 뒤 app.js에서 호출(딥링크 첫 진입도 셈, 해시 이동은 안 셈). localStorage tk_visit_day=오늘(KST)이면 stats만, 아니면 hit 성공 후 기록(읽기 실패 시 그냥 셈). admin 로그인이면 stats만. 하단 #visit-count "오늘 N · 전체 N", 실패하면 숨김. 버전 20261212a.
-- 멜론 조회수 필터(2026-12-13): 멜론엔 찜 수가 없어 티켓오픈 목록 조회수(txt_review)를 인기 기준으로. 16차 SQL 20261213000000_melon_views.sql(사용자 실행 필요): shows.melon_views, melon_views_at. melon.js parseList가 views를 읽고 실행 끝에 updateViews(vendor_notices.show_id로 공연 찾아 갱신, 목록에 보이는 공지만, 추가 요청 없음, 컬럼 없으면 경고만). 화면 필터 "찜·조회 1,000 이상"(PINNED_MIN 공용: 찜 또는 멜론 조회 중 하나라도 기준 이상), 상세 "멜론 조회 N회". Data.load는 별도 조회로 폴백. 버전 20261213a.
+- 멜론 조회수 필터(2026-12-13): 멜론엔 찜 수가 없어 티켓오픈 목록 조회수(txt_review)를 인기 기준으로. 16차 SQL 20261213000000_melon_views.sql(실행 완료): shows.melon_views, melon_views_at. melon.js parseList가 views를 읽고 실행 끝에 updateViews(vendor_notices.show_id로 공연 찾아 갱신, 목록에 보이는 공지만, 추가 요청 없음, 컬럼 없으면 경고만). 화면 필터 "찜·조회 1,000 이상"(PINNED_MIN 공용: 찜 또는 멜론 조회 중 하나라도 기준 이상), 상세 "멜론 조회 N회". Data.load는 별도 조회로 폴백. 버전 20261213a.
