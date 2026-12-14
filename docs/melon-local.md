@@ -33,6 +33,10 @@ cd $HOME\Documents\ticket-open-calendar\collector; npm run collect:melon:dry
 cd $HOME\Documents\ticket-open-calendar\collector; npm run collect:melon
 ```
 실제 1회 수집. `[melon] 완료: …` 줄이 나오면 성공.
+```powershell
+cd $HOME\Documents\ticket-open-calendar\collector; npm run collect:melon -- --force
+```
+6시간 가드(마지막 성공 후 6시간 안이면 바로 종료)를 건너뛰고 지금 1회 수집한다. 손으로 확인할 때만 쓰고, 스케줄러 스크립트에는 넣지 않는다.
 
 ## Windows 작업 스케줄러 등록 (로그인 때 1회 + 켜져 있으면 12시간마다)
 아래 두 명령을 PowerShell에서 그대로 실행한다. 둘 다 같은 스크립트(`scripts\melon-collect.cmd`)를 부르고, 6시간 가드가 있어 겹쳐도 안전하다.

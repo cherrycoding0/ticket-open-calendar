@@ -2,7 +2,8 @@
 // 사용: node melon.js [--dry-run] [--limit N] [--cache DIR] [--ids 13476,13475] [--force]
 //   개인 PC(가정용 IP)에서 실행한다(GitHub 러너·클라우드 IP는 멜론이 HTTP 423으로 막음). 키는 프로젝트 루트 .env(SUPABASE_URL, SUPABASE_SERVICE_KEY).
 //   마지막 성공 실행(collect_runs vendor melon, status ok) 후 6시간이 안 지났으면 바로 종료(--force로 무시). 대기 중인 멜론 URL 요청(url_requests)도 같이 처리.
-//   목록: POST /csoon/ajax/listTicketOpen.htm (schGcode GENRE_CON_ALL, GENRE_FAN_ALL 각 1페이지, ticket.melon.com만, 2초 간격)
+//   목록: POST /csoon/ajax/listTicketOpen.htm (schGcode GENRE_CON_ALL, GENRE_FAN_ALL 각 1~3페이지(10건씩, 모자라면 중단), ticket.melon.com만, 2초 간격)
+//   2026-12-14: 목록의 티켓오픈일이 지났어도 버리지 않는다. 상세를 열어 공연일이 하나라도 오늘 이후면 저장, 공연일도 다 지났으면 vendor_notices에 "지남" 메모만 남겨 다음 실행에 다시 열지 않는다
 //   공지 상세: /csoon/detail.htm?csoonId=N 1회. 상품 페이지는 열지 않는다. 상품 URL은 bannerLanding('TD','prodId') → /performance/index.htm?prodId=
 //   캐시 파일: melon-list-{schGcode}-p1.html, melon-notice-{csoonId}.html
 import fs from "node:fs";
@@ -27,8 +28,7 @@ const LIST_API = BASE + "/csoon/ajax/listTicketOpen.htm";
 const NOTICE_URL = (id) => `${BASE}/csoon/detail.htm?csoonId=${id}`;
 const PRODUCT_URL = (prodId) => `${BASE}/performance/index.htm?prodId=${prodId}`;
 const GENRES = ["GENRE_CON_ALL", "GENRE_FAN_ALL"];
-// 지난 공지 거르기: 목록의 티켓오픈일("2026.12.11(금) 18:00")이 오늘(KST) 이전이면 상세를 열지 않고 건너뛴다.
-// 목록에 일시가 없는 것("오픈일정 보기")은 상세를 연 뒤 오픈 일정·공연일 중 하나라도 오늘 이후일 때만 넣는다.
+const PAGES = 3; // 장르별 목록 페이지 수
 const KST = "+09:00";
 
 const args = process.argv.slice(2);
@@ -60,7 +60,7 @@ async function fetchText(url, cacheName, init) {
   if (CACHE) fs.writeFileSync(path.join(CACHE, cacheName), t);
   return t;
 }
-const fetchList = (g) => fetchText(LIST_API, `melon-list-${g}-p1.html`, { method: "POST", headers: { ...H, "content-type": "application/x-www-form-urlencoded; charset=UTF-8", "x-requested-with": "XMLHttpRequest" }, body: new URLSearchParams({ schGcode: g, pageIndex: "1", orderType: "0", schText: "" }) });
+const fetchList = (g, page = 1) => fetchText(LIST_API, `melon-list-${g}-p${page}.html`, { method: "POST", headers: { ...H, "content-type": "application/x-www-form-urlencoded; charset=UTF-8", "x-requested-with": "XMLHttpRequest" }, body: new URLSearchParams({ schGcode: g, pageIndex: String(page), orderType: "0", schText: "" }) });
 const fetchNotice = (id) => fetchText(NOTICE_URL(id), `melon-notice-${id}.html`);
 const fetchProduct = (id) => fetchText(PRODUCT_URL(id), `melon-product-${id}.html`);
 
@@ -134,30 +134,48 @@ function buildRecords(n, det) {
   if (!schedules.some((s) => s.kind === "general")) warnings.push("일반예매 일시 없음");
   const general = schedules.find((s) => s.kind === "general");
 
-  // 회차: "공연일시 : 2026년 12월 24일(목요일) 오후 3시" / "12월 26일 6시 - 9시"(연도 없으면 오픈일 연도, 오전/오후 없는 1~11시는 needs_review)
+  // 회차: "공연일시 : 2026년 12월 24일(목요일) 오후 3시" / "1월 23일(토) 오후 5시, 1월 24일(일) 오후 3시" / "12월 26일 6시 - 9시"
+  //  날짜마다 그 뒤(다음 날짜 앞)의 시각을 쓰고, 시각이 없는 날짜는 "공연 시간" 줄 또는 다른 날짜의 시각을 같이 쓴다(메모만, needs_review 아님).
+  //  연도 없으면 오픈일 연도. 오전/오후 없는 1~8시는 오후로 본다(새벽 공연은 없다), 9~11시는 needs_review. "~"/"-" 범위는 시작 시각만
   let showDates = [];
   if (det?.when) {
     let w = det.when.replace(/요일/g, "");
     const openYear = general ? general.starts_at.slice(0, 4) : String(new Date().getFullYear());
     if (!/\d{4}\s*년/.test(w)) w = `${openYear}년 ${w}`;
-    const dates = [...new Set(tl.findDates(w))];
-    const timeSrc = det.time ? det.time : w.replace(/\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일\s*(\([^)]*\))?/g, " ");
-    const times = tl.findTimes(timeSrc);
-    if (!dates.length) warnings.push(`공연일시 해석 실패: "${det.when}"`);
-    if (!times.length) warnings.push("공연 시각 없음 → 시각 미정");
-    else if (!/오전|오후|낮|저녁|밤|PM|AM/i.test(timeSrc) && +times[0].slice(0, 2) <= 11) warnings.push(`공연 시각 오전/오후 불명확: "${timeSrc.trim()}"`);
-    for (const date of dates) { if (!times.length) showDates.push({ date, starts_at: `${date}T00:00:00${KST}`, date_only: true }); else for (const t of [...new Set(times)]) showDates.push({ date, starts_at: `${date}T${t}:00${KST}`, date_only: false }); }
-    if (dates.length > 1 && times.length) warnings.push("여러 날짜에 같은 시각 적용");
+    const dateRe = /(?:(\d{4})\s*[년.]\s*)?(\d{1,2})\s*[월.]\s*(\d{1,2})\s*일?/g;
+    const ms = [...w.matchAll(dateRe)].filter((m) => +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31);
+    let year = openYear;
+    const segs = []; // [{date, times}]
+    for (let i = 0; i < ms.length; i++) {
+      const m = ms[i]; if (m[1]) year = m[1];
+      const date = `${year}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`;
+      const rest = w.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : undefined).replace(/\(\s*[월화수목금토일]\s*\)/g, "").split(/[~∼〜-]/)[0];
+      segs.push({ date, src: rest, times: tl.findTimes(rest) });
+    }
+    const fallbackSrc = det.time || segs.map((s) => s.src).join(" ");
+    const fallback = tl.findTimes(fallbackSrc.split(/[~∼〜-]/)[0]);
+    const pm = (src, ts) => (/오전|오후|낮|저녁|밤|PM|AM/i.test(src) ? ts : ts.map((t) => (+t.slice(0, 2) >= 1 && +t.slice(0, 2) <= 8 ? String(+t.slice(0, 2) + 12).padStart(2, "0") + t.slice(2) : t)));
+    const ambiguous = (src, ts) => !/오전|오후|낮|저녁|밤|PM|AM/i.test(src) && ts.some((t) => +t.slice(0, 2) >= 9 && +t.slice(0, 2) <= 11);
+    if (!segs.length) warnings.push(`공연일시 해석 실패: "${det.when}"`);
+    let shared = false;
+    for (const s of [...new Map(segs.map((x) => [x.date, x])).values()]) {
+      let src = s.src, times = s.times;
+      if (!times.length && fallback.length) { src = fallbackSrc; times = fallback; shared = true; }
+      if (!times.length) { showDates.push({ date: s.date, starts_at: `${s.date}T00:00:00${KST}`, date_only: true }); continue; }
+      if (ambiguous(src, times)) warnings.push(`공연 시각 오전/오후 불명확: "${src.trim()}"`);
+      for (const t of [...new Set(pm(src, times))]) showDates.push({ date: s.date, starts_at: `${s.date}T${t}:00${KST}`, date_only: false });
+    }
+    if (segs.length && showDates.every((x) => x.date_only)) warnings.push("공연 시각 없음 → 시각 미정");
+    if (shared && segs.length > 1) warnings.push("여러 날짜에 같은 시각 적용(메모)");
   } else warnings.push("공연일시 없음");
   warnings.push("취소 마감 미확인(멜론 규정 없음)"); // 예매처별 취소 마감은 비운다
 
   const notice = {
     vendor_id: VENDOR, vendor_notice_id: String(n.csoonId), title: tl.clean(n.title), notice_url: noticeUrl,
     badge, posted_at: n.reg_date, open_at: general?.starts_at || null,
-    parse_status: warnings.length > 1 || !showDates.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null, // 취소 마감 미확인만 있으면 ok 처리
+    parse_status: warnings.some((x) => !/\(메모\)$|취소 마감 미확인/.test(x)) || !showDates.length ? "needs_review" : "ok", parse_error: warnings.join("; ") || null, // 메모·취소 마감 미확인만 있으면 ok
     raw: { list: n, prodId: det?.prodId || null, schedules: det?.schedules || [], when: det?.when || null, time: det?.time || null, venue: det?.venue || null },
   };
-  if (warnings.length === 1) notice.parse_status = "ok";
   const first = showDates[0];
   return { notice, show, link, show_dates: showDates.map(({ date, ...x }) => x), schedules, first_date: first?.date || null, first_at: first && !first.date_only ? first.starts_at : null, warnings };
 }
@@ -175,11 +193,16 @@ async function main() {
   if (!DRY) { const [r] = await d.insert("collect_runs", { vendor_id: VENDOR }); runId = r.id; }
   try {
     const all = [];
-    for (const g of GENRES) { const html = await fetchList(g); if (!html) continue; const items = parseList(html, g); log(`목록 ${g} ${items.length}건`); all.push(...items); }
+    for (const g of GENRES) for (let page = 1; page <= PAGES; page++) {
+      const html = await fetchList(g, page); if (!html) break;
+      const items = parseList(html, g).filter((n) => !all.some((x) => x.csoonId === n.csoonId));
+      log(`목록 ${g} ${page}페이지 ${items.length}건`); all.push(...items);
+      if (items.length < 10) break; // 마지막 페이지
+    }
     const today = tl.kstDate(new Date());
-    const listDate = (n) => { const m = (n.open_text || "").match(/(\d{4})\.(\d{2})\.(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; };
-    const targets = all.filter((n) => { const d = listDate(n); return !d || d >= today; }).filter((n) => !ONLY.length || ONLY.includes(n.csoonId));
-    log(`대상 ${targets.length}건 (목록 티켓오픈일 ${today} 이후 또는 미표기)`);
+    // 목록의 티켓오픈일이 지났어도 버리지 않는다(공연일은 상세에서 본다). 이미 본 공지(저장·지남 메모 포함)는 vendor_notices로 제외
+    const targets = all.filter((n) => !ONLY.length || ONLY.includes(n.csoonId));
+    log(`대상 ${targets.length}건`);
     let known = new Set();
     if (d && !DRY) known = new Set((await d.select("vendor_notices", `select=vendor_notice_id&vendor_id=eq.${VENDOR}`)).map((x) => x.vendor_notice_id));
     const fresh = targets.filter((n) => !known.has(n.csoonId)).slice(0, LIMIT);
@@ -191,11 +214,11 @@ async function main() {
       const html = await fetchNotice(n.csoonId); // 공지 상세 1회
       const det = html ? parseNotice(html) : null;
       const rec = buildRecords(n, det);
-      // 오픈 일정·공연일이 전부 오늘 이전이면 저장하지 않는다(상세는 이미 열었으므로 vendor_notices만 ok+"지남" 메모로 남겨 다음 실행에서 다시 열지 않게)
-      const future = [...rec.schedules.map((s) => s.starts_at), ...rec.show_dates.map((x) => x.starts_at)].some((iso) => iso.slice(0, 10) >= today);
+      // 공연일이 하나라도 오늘 이후면 저장. 공연일을 알았는데 전부 지났으면 저장하지 않고 vendor_notices에 "지남" 메모만(다음 실행에서 다시 열지 않게). 공연일을 못 읽었으면 저장(needs_review)
+      const future = !rec.show_dates.length || rec.show_dates.some((x) => x.starts_at.slice(0, 10) >= today);
       if (det && !future) {
-        log(`지남 [${n.csoonId}] ${rec.show.title}`);
-        if (!DRY) await d.insert("vendor_notices", { ...rec.notice, parse_status: "ok", parse_error: "오픈 일정·공연일 모두 지남 → 저장 안 함" }).catch((e) => log("skipped 기록 실패:", e.message));
+        log(`지남 [${n.csoonId}] ${rec.show.title} (공연일 ${rec.show_dates.map((x) => x.starts_at.slice(0, 10)).join(",")})`);
+        if (!DRY) await d.insert("vendor_notices", { ...rec.notice, parse_status: "ok", parse_error: "공연일 모두 지남 → 저장 안 함" }).catch((e) => log("skipped 기록 실패:", e.message));
         continue;
       }
       if (!det) { rec.notice.parse_status = "needs_review"; rec.notice.parse_error = [rec.notice.parse_error, "공지 상세 미수집(캐시 없음)"].filter(Boolean).join("; "); }

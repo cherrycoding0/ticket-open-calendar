@@ -234,3 +234,10 @@
 - 18차 SQL supabase/migrations/20261214000001_nol_cancel_rules.sql(사용자 실행): 월요일 공연 행 11:00 활성화, 라벨 정리, cancel_deadline_holiday 행 추가(꺼짐=공휴일 시각 미정, 시각이 정해지면 enabled·time_of_day만 갱신), 오늘 이후 NOL 회차 중 취소 마감 없는 것을 규칙으로 채움(기존 행·admin 수정은 그대로), 끝에 예매처별 "확인 필요" 집계 select.
 - nol.js cancelDeadline: 일요일·공휴일 비우기 삭제, 공휴일 행 적용. DEFAULT_CANCEL_RULES 0~6 전부, CANCEL_RULES_QUERY(rule_key in cancel_deadline,cancel_deadline_holiday)를 main·requests.js가 공유.
 - SQL 전 집계(오늘 이후 회차, 그 예매처 취소 마감 없음): NOL 4(Stray Kids 12/31·1/1, 서은광 1/1, 소수빈 1/2), 티켓링크 1(변진섭 이천 4/30 — 티켓링크 회차가 NOL 공연에 합쳐짐), 멜론 5(규칙 없음, 정상).
+
+## 멜론 수집기 보강 (2026-12-14)
+- 목록 장르별 1~3페이지(10건 미만이면 중단, 캐시 melon-list-{genre}-p{n}.html). 목록 티켓오픈일이 지났어도 버리지 않고 상세를 연다. 공연일이 하나라도 오늘 이후면 저장, 공연일을 알았는데 전부 지났으면 vendor_notices에 ok+"공연일 모두 지남 → 저장 안 함" 메모만(다음 실행에서 제외). 공연일을 못 읽으면 저장(needs_review). 25건 상한·2초 간격 유지. `--force`로 6시간 가드 건너뜀(수동 확인용, 스케줄러엔 안 씀; docs/melon-local.md).
+- 회차 파서: 날짜마다 그 뒤 시각("1월 23일(토) 오후 5시, 1월 24일(일) 오후 3시"), 시각 없는 날짜는 공연시간 줄/다른 날짜 시각을 같이 씀(메모, ok), 오전/오후 없는 1~8시는 오후(9~11시는 needs_review), "~"/"-" 범위는 시작만. 메모·취소 마감 미확인만 있으면 ok.
+- needs_review 4건(원문 줄은 admin 전용 vendor_notices.raw라 이 PC에서 못 읽음 → 19차 SQL 1)번 select로 확인): DB 상태로 추정 — TeeTeePor·DUANG은 공연장 없음 + "5시"가 05:00으로 저장(오전/오후 불명확), 홀로라이브는 두 날짜에 한 시각 적용 메모, 유희도는 공지에 공연 시각 없음(상품 페이지엔 있음 → 재확인이 채움).
+- 19차 SQL supabase/migrations/20261214000002_melon_fix.sql(사용자 실행): 멜론만 걸린 공연의 KST 01~08시 회차 +12시간, 불명확 메모만 남은 공지 ok.
+- 합치기 0건 점검(DB만): 멜론 공연 4개와 같은 제목·같은 날짜+공연장인 NOL/티켓링크 공연 없음 → 안 묶인 게 맞음.
